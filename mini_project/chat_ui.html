@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Voice Chat — Multi-User Piper TTS &amp; faster-whisper STT</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elevated: #121826;
+      --bg-panel: #171f30;
+      --bg-hover: #1e2940;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.3);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --user-bubble-border: rgba(96, 165, 250, 0.35);
+      --bot-bubble: #172033;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 14px 36px rgba(2, 6, 23, 0.45);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: radial-gradient(circle at top right, #16213a 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-width: 1180px;
+      height: 100vh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(18, 24, 38, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .identity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .identity-pill:hover {
+      border-color: var(--accent);
+    }
+
+    .avatar-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #08101e;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+
+    .status-pill.connected .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+
+    .status-pill.error .status-dot {
+      background: var(--danger);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .settings-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      font-size: 13px;
+    }
+
+    .settings-bar.open { display: flex; }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+    }
+
+    .field input[type="text"],
+    .field select {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .field input[type="text"]:focus { border-color: var(--accent); }
+
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 12px;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: rgba(18, 24, 38, 0.78);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .users-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .user-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .user-item:hover {
+      background: var(--bg-panel);
+      border-color: var(--border);
+    }
+
+    .user-item.active {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .user-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .user-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .chat-container {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: rgba(18, 24, 38, 0.78);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .chat-subheader {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      background: rgba(18, 24, 38, 0.55);
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 18px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .empty-state {
+      margin: auto;
+      max-width: 500px;
+      text-align: center;
+      padding: 28px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0 0 16px;
+      font-size: 13.5px;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 78%;
+      animation: fadeSlide 0.16s ease-out;
+    }
+
+    .msg-row.self {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.other {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sender-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .sender-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .tag {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .tag-dm {
+      background: rgba(244, 114, 182, 0.16);
+      color: #f9a8d4;
+    }
+
+    .bubble {
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bot-bubble);
+      color: var(--text);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg-row.self .bubble {
+      background: linear-gradient(135deg, #1d4ed8, #1e40af);
+      border-color: var(--user-bubble-border);
+      color: #eff6ff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.other .bubble {
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble.error {
+      background: rgba(127, 29, 29, 0.35);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .audio-wrap {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    audio {
+      height: 34px;
+      max-width: 300px;
+      border-radius: 8px;
+    }
+
+    .bubble-actions {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-text {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .msg-row.self .stat-text { color: rgba(219, 234, 254, 0.8); }
+
+    .composer-shell {
+      border-top: 1px solid var(--border);
+      background: var(--bg-elevated);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .composer-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .composer-toolbar select {
+      background: var(--bg-panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12.5px;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .composer-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    textarea {
+      flex: 1;
+      min-height: 44px;
+      max-height: 140px;
+      resize: none;
+      background: var(--bg-panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.4;
+      outline: none;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .recording-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      font-size: 13px;
+      color: #fecaca;
+    }
+
+    .recording-banner.active { display: flex; }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--danger);
+      display: inline-block;
+      margin-right: 8px;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(1.25); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+      z-index: 60;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .modal-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .modal-field input {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .modal-field input:focus { border-color: var(--accent); }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      border: 3px dashed var(--accent);
+      display: none;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--accent);
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .drop-overlay.active { display: grid; }
+
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        max-height: 170px;
+      }
+      .msg-row { max-width: 92%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="dropOverlay" class="drop-overlay">Drop a .wav file to transcribe (STT)</div>
+
+  <div id="profileModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <form id="profileForm" class="modal-card">
+      <h2 id="profileModalTitle">Set Your Chat Identity</h2>
+      <p>Pick a handle and device name so other tabs or devices can tell your messages apart.</p>
+      <label class="modal-field">
+        <span>User Handle (e.g. yashash, alex, or mobile number)</span>
+        <input id="handleInput" type="text" placeholder="yashash" maxlength="24" required />
+      </label>
+      <label class="modal-field">
+        <span>Device Label (e.g. Laptop, Phone, Browser Tab)</span>
+        <input id="deviceLabelInput" type="text" placeholder="Windows Browser" maxlength="32" />
+      </label>
+      <div class="toolbar-group" style="justify-content: flex-end;">
+        <button id="cancelProfileBtn" type="button" class="btn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Identity</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">VC</div>
+        <div>
+          <h1>Local Voice Chat</h1>
+          <p>Multi-user Piper TTS &amp; faster-whisper STT (core unchanged)</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <button id="myIdentityBtn" type="button" class="identity-pill" title="Click to change handle or device label">
+          <span id="myAvatar" class="avatar-dot" style="background:#38bdf8">U</span>
+          <span id="myIdentityLabel">@user</span>
+        </button>
+        <div id="statusPill" class="status-pill" title="Receiver WebSocket status">
+          <span class="status-dot"></span>
+          <span id="statusText">Checking receiver...</span>
+        </div>
+        <button id="toggleSettingsBtn" type="button" class="btn">Settings</button>
+        <button id="clearChatBtn" type="button" class="btn">Clear View</button>
+      </div>
+    </header>
+
+    <section id="settingsBar" class="settings-bar" aria-label="Connection Settings">
+      <label class="field">
+        <span>Receiver WebSocket URL</span>
+        <input id="wsUrlInput" type="text" value="ws://127.0.0.1:8765" size="26" />
+      </label>
+      <button id="applyUrlBtn" type="button" class="btn btn-primary btn-sm">Connect</button>
+      <label class="toggle">
+        <input id="autoPlayToggle" type="checkbox" checked />
+        <span>Auto-play TTS in browser</span>
+      </label>
+      <label class="toggle">
+        <input id="localSpeakerToggle" type="checkbox" />
+        <span>Also play via Python sounddevice</span>
+      </label>
+    </section>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Online Users and Devices">
+        <div class="sidebar-header">
+          <span>Active Devices</span>
+          <span id="userCountBadge" class="tag">0</span>
+        </div>
+        <div id="usersList" class="users-list"></div>
+        <div class="sidebar-footer">
+          Open another browser tab (or another device on Wi-Fi later) to chat with a separate user identity.
+        </div>
+      </aside>
+
+      <main class="chat-container">
+        <div class="chat-subheader">
+          <div>
+            <strong>Channel:</strong>
+            <span id="activeTargetLabel">Everyone (Room)</span>
+          </div>
+          <span id="myTagHint" class="stat-text"></span>
+        </div>
+
+        <div id="chatMessages" class="chat-messages" aria-live="polite">
+          <div id="emptyState" class="empty-state">
+            <h2>Ready to Chat, Speak &amp; Transcribe</h2>
+            <p>
+              Send text via <strong>Send TTS</strong> (Piper speech) or <strong>Send Text</strong>,
+              or record / drop a <code>.wav</code> file for <strong>faster-whisper STT</strong>.
+            </p>
+            <div class="quick-chips">
+              <button type="button" class="chip" data-text="Hello! Local multi-user voice chat is ready.">
+                "Hello! Local multi-user voice chat is ready."
+              </button>
+              <button type="button" class="chip" data-text="How is the audio quality sounding today?">
+                "How is the audio quality sounding today?"
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-shell">
+          <div id="recordingBanner" class="recording-banner">
+            <div>
+              <span class="pulse-dot"></span>
+              <span id="recordingStatus">Recording microphone... 00:00</span>
+            </div>
+            <div class="toolbar-group">
+              <button id="stopRecordBtn" type="button" class="btn btn-primary btn-sm">Stop &amp; Transcribe</button>
+              <button id="cancelRecordBtn" type="button" class="btn btn-danger btn-sm">Cancel</button>
+            </div>
+          </div>
+
+          <div class="composer-toolbar">
+            <div class="toolbar-group">
+              <label>
+                Audio target:
+                <select id="playOnSelect">
+                  <option value="sender">This UI / Sender</option>
+                  <option value="receiver">Receiver Speaker</option>
+                  <option value="both">Both Devices</option>
+                </select>
+              </label>
+            </div>
+            <div class="toolbar-group">
+              <button id="recordBtn" type="button" class="btn btn-sm">Record Mic (Browser)</button>
+              <button id="deviceRecBtn" type="button" class="btn btn-sm" title="Record 4 seconds using Python sounddevice">Device Mic (4s)</button>
+              <button id="uploadWavBtn" type="button" class="btn btn-sm">Upload .wav</button>
+              <input id="wavFileInput" type="file" accept=".wav,audio/wav" hidden />
+            </div>
+          </div>
+
+          <form id="chatForm" class="composer-row">
+            <textarea
+              id="textInput"
+              rows="1"
+              placeholder="Type a message (Enter sends TTS; Shift+Enter for newline)..."
+            ></textarea>
+            <button id="sendTextBtn" type="button" class="btn" title="Send text chat without TTS">Send Text</button>
+            <button id="sendBtn" type="submit" class="btn btn-primary">Send TTS</button>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const chatMessages = document.getElementById("chatMessages");
+      const emptyState = document.getElementById("emptyState");
+      const chatForm = document.getElementById("chatForm");
+      const textInput = document.getElementById("textInput");
+      const sendBtn = document.getElementById("sendBtn");
+      const sendTextBtn = document.getElementById("sendTextBtn");
+      const recordBtn = document.getElementById("recordBtn");
+      const deviceRecBtn = document.getElementById("deviceRecBtn");
+      const uploadWavBtn = document.getElementById("uploadWavBtn");
+      const wavFileInput = document.getElementById("wavFileInput");
+      const playOnSelect = document.getElementById("playOnSelect");
+      const autoPlayToggle = document.getElementById("autoPlayToggle");
+      const localSpeakerToggle = document.getElementById("localSpeakerToggle");
+      const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
+      const settingsBar = document.getElementById("settingsBar");
+      const wsUrlInput = document.getElementById("wsUrlInput");
+      const applyUrlBtn = document.getElementById("applyUrlBtn");
+      const clearChatBtn = document.getElementById("clearChatBtn");
+      const statusPill = document.getElementById("statusPill");
+      const statusText = document.getElementById("statusText");
+      const recordingBanner = document.getElementById("recordingBanner");
+      const recordingStatus = document.getElementById("recordingStatus");
+      const stopRecordBtn = document.getElementById("stopRecordBtn");
+      const cancelRecordBtn = document.getElementById("cancelRecordBtn");
+      const dropOverlay = document.getElementById("dropOverlay");
+
+      const usersList = document.getElementById("usersList");
+      const userCountBadge = document.getElementById("userCountBadge");
+      const activeTargetLabel = document.getElementById("activeTargetLabel");
+      const myIdentityBtn = document.getElementById("myIdentityBtn");
+      const myAvatar = document.getElementById("myAvatar");
+      const myIdentityLabel = document.getElementById("myIdentityLabel");
+      const myTagHint = document.getElementById("myTagHint");
+
+      const profileModal = document.getElementById("profileModal");
+      const profileForm = document.getElementById("profileForm");
+      const handleInput = document.getElementById("handleInput");
+      const deviceLabelInput = document.getElementById("deviceLabelInput");
+      const cancelProfileBtn = document.getElementById("cancelProfileBtn");
+
+      function makeId() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "dev-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
+      }
+
+      // Per-tab identity so opening two browser tabs immediately simulates two users
+      let deviceId = sessionStorage.getItem("vc_device_id");
+      if (!deviceId) {
+        deviceId = makeId();
+        sessionStorage.setItem("vc_device_id", deviceId);
+      }
+
+      const queryUser = new URLSearchParams(window.location.search).get("user");
+      let myProfile = {
+        device_id: deviceId,
+        handle: queryUser || sessionStorage.getItem("vc_handle") || "",
+        device_label: sessionStorage.getItem("vc_device_label") || "",
+        short_tag: "",
+        color: "#38bdf8",
+      };
+
+      let busy = false;
+      let recorderState = null;
+      let selectedRecipientId = null; // null = Everyone
+      let activeUsers = [];
+      const renderedMsgIds = new Set();
+      let eventSource = null;
+      let initialSyncDone = false;
+
+      function setBusy(nextBusy) {
+        busy = nextBusy;
+        sendBtn.disabled = nextBusy;
+        sendTextBtn.disabled = nextBusy;
+        recordBtn.disabled = nextBusy || Boolean(recorderState);
+        deviceRecBtn.disabled = nextBusy || Boolean(recorderState);
+        uploadWavBtn.disabled = nextBusy || Boolean(recorderState);
+      }
+
+      function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function hideEmptyState() {
+        if (emptyState) emptyState.style.display = "none";
+      }
+
+      function updateIdentityUI() {
+        const displayHandle = myProfile.handle || "@guest";
+        const initial = displayHandle.replace(/^@/, "").slice(0, 1).toUpperCase() || "U";
+        myAvatar.textContent = initial;
+        myAvatar.style.background = myProfile.color || "#38bdf8";
+        myIdentityLabel.textContent = `${displayHandle} ${myProfile.short_tag || ""}`.trim();
+        myTagHint.textContent = myProfile.device_label
+          ? `Signed in as ${displayHandle} ${myProfile.short_tag} (${myProfile.device_label})`
+          : "";
+      }
+
+      function updateTargetLabel() {
+        if (!selectedRecipientId) {
+          activeTargetLabel.textContent = "Everyone (Room)";
+          return;
+        }
+        const target = activeUsers.find((u) => u.device_id === selectedRecipientId);
+        if (target) {
+          activeTargetLabel.textContent = `Direct to ${target.handle} ${target.short_tag} (${target.device_label})`;
+        } else {
+          selectedRecipientId = null;
+          activeTargetLabel.textContent = "Everyone (Room)";
+        }
+      }
+
+      function renderUsers(users) {
+        activeUsers = users || [];
+        userCountBadge.textContent = String(activeUsers.length);
+        usersList.innerHTML = "";
+
+        const everyoneBtn = document.createElement("button");
+        everyoneBtn.type = "button";
+        everyoneBtn.className = "user-item" + (selectedRecipientId === null ? " active" : "");
+        everyoneBtn.innerHTML = `
+          <span class="avatar-dot" style="background:#38bdf8">#</span>
+          <div class="user-info">
+            <div class="user-name">Everyone (Room)</div>
+            <div class="user-sub">Broadcast to all connected devices</div>
+          </div>
+        `;
+        everyoneBtn.addEventListener("click", () => {
+          selectedRecipientId = null;
+          renderUsers(activeUsers);
+          updateTargetLabel();
+        });
+        usersList.appendChild(everyoneBtn);
+
+        for (const u of activeUsers) {
+          const isMe = u.device_id === deviceId;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "user-item" + (!isMe && selectedRecipientId === u.device_id ? " active" : "");
+          if (isMe) btn.title = "Your current device";
+
+          const dot = document.createElement("span");
+          dot.className = "avatar-dot";
+          dot.style.background = u.color || "#38bdf8";
+          dot.textContent = (u.handle || "@u").replace(/^@/, "").slice(0, 1).toUpperCase();
+
+          const info = document.createElement("div");
+          info.className = "user-info";
+
+          const name = document.createElement("div");
+          name.className = "user-name";
+          name.textContent = `${u.handle} ${u.short_tag}${isMe ? " (You)" : ""}`;
+
+          const sub = document.createElement("div");
+          sub.className = "user-sub";
+          sub.textContent = `${u.device_label} • ${u.client_ip}`;
+
+          info.append(name, sub);
+          btn.append(dot, info);
+
+          btn.addEventListener("click", () => {
+            if (isMe) {
+              openProfileModal(true);
+              return;
+            }
+            selectedRecipientId = u.device_id;
+            renderUsers(activeUsers);
+            updateTargetLabel();
+          });
+          usersList.appendChild(btn);
+        }
+
+        updateTargetLabel();
+      }
+
+      function renderMessage(msg, { isHistory = false } = {}) {
+        if (msg.id && renderedMsgIds.has(msg.id)) return;
+        if (msg.id) renderedMsgIds.add(msg.id);
+
+        hideEmptyState();
+        const sender = msg.sender || {};
+        const isSelf = sender.device_id === deviceId;
+
+        const row = document.createElement("div");
+        row.className = `msg-row ${isSelf ? "self" : "other"}`;
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+
+        const badge = document.createElement("span");
+        badge.className = "sender-badge";
+        const dot = document.createElement("span");
+        dot.className = "sender-dot";
+        dot.style.background = sender.color || "#38bdf8";
+        const nameText = document.createTextNode(
+          `${sender.handle || "@user"} ${sender.short_tag || ""}${isSelf ? " (You)" : ""}`
+        );
+        badge.append(dot, nameText);
+
+        const devSpan = document.createElement("span");
+        devSpan.textContent = sender.device_label || "";
+
+        const tagEl = document.createElement("span");
+        tagEl.className = "tag";
+        tagEl.textContent = msg.kind === "tts" ? "Piper TTS" : msg.kind === "stt" ? "Whisper STT" : "Text";
+
+        meta.append(badge);
+        if (devSpan.textContent) meta.append(devSpan);
+        meta.append(tagEl);
+
+        if (msg.recipient) {
+          const dmTag = document.createElement("span");
+          dmTag.className = "tag tag-dm";
+          dmTag.textContent = msg.recipient.device_id === deviceId
+            ? "DM to You"
+            : `DM → ${msg.recipient.handle} ${msg.recipient.short_tag}`;
+          meta.append(dmTag);
+        }
+
+        const timeEl = document.createElement("span");
+        timeEl.textContent = msg.timestamp || "";
+        meta.append(timeEl);
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        if (msg.text) {
+          const textDiv = document.createElement("div");
+          textDiv.textContent = msg.text;
+          bubble.appendChild(textDiv);
+        }
+
+        if (msg.audio_url) {
+          const wrap = document.createElement("div");
+          wrap.className = "audio-wrap";
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.preload = "auto";
+          audio.src = msg.audio_url;
+
+          const shouldAutoPlay =
+            !isHistory &&
+            msg.kind === "tts" &&
+            autoPlayToggle.checked &&
+            !(isSelf && localSpeakerToggle.checked);
+          if (shouldAutoPlay) {
+            audio.autoplay = true;
+            audio.play().catch(() => {});
+          }
+
+          wrap.appendChild(audio);
+          bubble.appendChild(wrap);
+        }
+
+        if (msg.stats || msg.audio_url || msg.text) {
+          const actions = document.createElement("div");
+          actions.className = "bubble-actions";
+
+          if (msg.stats) {
+            const statSpan = document.createElement("span");
+            statSpan.className = "stat-text";
+            statSpan.textContent = msg.stats;
+            actions.appendChild(statSpan);
+          }
+
+          if (msg.audio_url) {
+            const dl = document.createElement("a");
+            dl.href = msg.audio_url;
+            dl.download = `voice-${msg.id || Date.now()}.wav`;
+            dl.className = "btn btn-sm";
+            dl.textContent = "Download WAV";
+            actions.appendChild(dl);
+          }
+
+          if (msg.text) {
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "btn btn-sm";
+            copyBtn.textContent = "Copy";
+            copyBtn.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(msg.text);
+                copyBtn.textContent = "Copied";
+                setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200);
+              } catch {}
+            });
+            actions.appendChild(copyBtn);
+
+            if (msg.kind !== "tts") {
+              const speakBtn = document.createElement("button");
+              speakBtn.type = "button";
+              speakBtn.className = "btn btn-sm";
+              speakBtn.textContent = "Speak Back";
+              speakBtn.addEventListener("click", () => sendTts(msg.text));
+              actions.appendChild(speakBtn);
+            }
+          }
+
+          bubble.appendChild(actions);
+        }
+
+        row.append(meta, bubble);
+        chatMessages.appendChild(row);
+        scrollToBottom();
+      }
+
+      function addErrorBubble(message) {
+        hideEmptyState();
+        const row = document.createElement("div");
+        row.className = "msg-row other";
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = "Error";
+        meta.append(tag);
+        const bubble = document.createElement("div");
+        bubble.className = "bubble error";
+        bubble.textContent = message;
+        row.append(meta, bubble);
+        chatMessages.appendChild(row);
+        scrollToBottom();
+      }
+
+      async function registerPresence() {
+        const res = await fetch("/api/presence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            device_id: deviceId,
+            handle: myProfile.handle,
+            device_label: myProfile.device_label,
+          }),
+        });
+        const data = await res.json();
+        if (data.ok && data.user) {
+          myProfile = data.user;
+          sessionStorage.setItem("vc_handle", myProfile.handle);
+          sessionStorage.setItem("vc_device_label", myProfile.device_label);
+          updateIdentityUI();
+          renderUsers(data.users || []);
+        }
+      }
+
+      function connectEventStream() {
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
+        }
+        eventSource = new EventSource(`/api/events?device_id=${encodeURIComponent(deviceId)}`);
+        eventSource.addEventListener("room", (event) => {
+          const snap = JSON.parse(event.data);
+          renderUsers(snap.users || []);
+          const isHistory = !initialSyncDone;
+          for (const msg of snap.messages || []) {
+            renderMessage(msg, { isHistory });
+          }
+          initialSyncDone = true;
+        });
+      }
+
+      function openProfileModal(canCancel = true) {
+        handleInput.value = (myProfile.handle || "").replace(/^@/, "");
+        deviceLabelInput.value = myProfile.device_label || "";
+        cancelProfileBtn.style.display = canCancel ? "" : "none";
+        profileModal.classList.add("open");
+        handleInput.focus();
+      }
+
+      profileForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        myProfile.handle = handleInput.value.trim();
+        myProfile.device_label = deviceLabelInput.value.trim();
+        profileModal.classList.remove("open");
+        await registerPresence();
+        if (!eventSource) connectEventStream();
+      });
+
+      cancelProfileBtn.addEventListener("click", () => {
+        profileModal.classList.remove("open");
+      });
+
+      myIdentityBtn.addEventListener("click", () => openProfileModal(true));
+
+      async function refreshStatus() {
+        try {
+          const res = await fetch("/api/status");
+          const data = await res.json();
+          if (data.url) wsUrlInput.value = data.url;
+          if (data.connected) {
+            statusPill.className = "status-pill connected";
+            statusText.textContent = `Connected (${data.url})`;
+          } else {
+            statusPill.className = "status-pill error";
+            statusText.textContent = data.error ? `Disconnected: ${data.error}` : `Disconnected (${data.url})`;
+          }
+        } catch {
+          statusPill.className = "status-pill error";
+          statusText.textContent = "UI server unreachable";
+        }
+      }
+
+      async function sendChatText(text) {
+        const clean = text.trim();
+        if (!clean || busy) return;
+        setBusy(true);
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: clean,
+              device_id: deviceId,
+              recipient_id: selectedRecipientId,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "Failed to send message");
+          if (data.message) renderMessage(data.message);
+        } catch (err) {
+          addErrorBubble(err.message || String(err));
+        } finally {
+          setBusy(false);
+          textInput.focus();
+        }
+      }
+
+      async function sendTts(text) {
+        const clean = text.trim();
+        if (!clean || busy) return;
+        setBusy(true);
+        try {
+          const res = await fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: clean,
+              play_on: playOnSelect.value,
+              play_local: localSpeakerToggle.checked,
+              device_id: deviceId,
+              recipient_id: selectedRecipientId,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "TTS request failed");
+          if (data.message) renderMessage(data.message);
+          refreshStatus();
+        } catch (err) {
+          addErrorBubble(err.message || String(err));
+          refreshStatus();
+        } finally {
+          setBusy(false);
+          textInput.focus();
+        }
+      }
+
+      async function sendWavBytesForStt(wavArrayBuffer) {
+        if (busy) return;
+        setBusy(true);
+        try {
+          const headers = {
+            "Content-Type": "audio/wav",
+            "X-Device-Id": deviceId,
+          };
+          if (selectedRecipientId) headers["X-Recipient-Id"] = selectedRecipientId;
+          const res = await fetch("/api/stt", {
+            method: "POST",
+            headers,
+            body: wavArrayBuffer,
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "STT request failed");
+          if (data.message) renderMessage(data.message);
+          refreshStatus();
+        } catch (err) {
+          addErrorBubble(err.message || String(err));
+          refreshStatus();
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      function encodeWav16k(float32Chunks, inputSampleRate) {
+        let totalLen = 0;
+        for (const chunk of float32Chunks) totalLen += chunk.length;
+        const merged = new Float32Array(totalLen);
+        let offset = 0;
+        for (const chunk of float32Chunks) {
+          merged.set(chunk, offset);
+          offset += chunk.length;
+        }
+
+        const targetRate = 16000;
+        let samples = merged;
+        if (inputSampleRate !== targetRate && merged.length > 1) {
+          const ratio = inputSampleRate / targetRate;
+          const outLen = Math.max(1, Math.round(merged.length / ratio));
+          const resampled = new Float32Array(outLen);
+          for (let i = 0; i < outLen; i++) {
+            const pos = i * ratio;
+            const i0 = Math.floor(pos);
+            const i1 = Math.min(i0 + 1, merged.length - 1);
+            const frac = pos - i0;
+            resampled[i] = merged[i0] * (1 - frac) + merged[i1] * frac;
+          }
+          samples = resampled;
+        }
+
+        const buffer = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(buffer);
+        const writeStr = (pos, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + samples.length * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true);
+        view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, samples.length * 2, true);
+
+        let byteOffset = 44;
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(byteOffset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+          byteOffset += 2;
+        }
+        return buffer;
+      }
+
+      async function startBrowserRecording() {
+        if (busy || recorderState) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          addErrorBubble("Browser microphone access is unavailable here. Try 'Device Mic (4s)' or 'Upload .wav'.");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+          const chunks = [];
+
+          processor.onaudioprocess = (event) => {
+            chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+          };
+
+          source.connect(processor);
+          processor.connect(audioCtx.destination);
+
+          const startedAt = Date.now();
+          const timerId = setInterval(() => {
+            const sec = Math.floor((Date.now() - startedAt) / 1000);
+            const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+            const ss = String(sec % 60).padStart(2, "0");
+            recordingStatus.textContent = `Recording microphone... ${mm}:${ss}`;
+          }, 250);
+
+          recorderState = { stream, audioCtx, source, processor, chunks, timerId };
+          recordingBanner.classList.add("active");
+          recordingStatus.textContent = "Recording microphone... 00:00";
+          setBusy(false);
+        } catch (err) {
+          addErrorBubble(`Could not access microphone: ${err.message || err}`);
+        }
+      }
+
+      async function stopBrowserRecording(sendAudio) {
+        if (!recorderState) return;
+        const { stream, audioCtx, source, processor, chunks, timerId } = recorderState;
+        recorderState = null;
+
+        clearInterval(timerId);
+        recordingBanner.classList.remove("active");
+        try { processor.disconnect(); } catch {}
+        try { source.disconnect(); } catch {}
+        const sampleRate = audioCtx.sampleRate;
+        try { await audioCtx.close(); } catch {}
+        for (const track of stream.getTracks()) track.stop();
+
+        setBusy(false);
+        if (!sendAudio || chunks.length === 0) return;
+
+        const wavBuffer = encodeWav16k(chunks, sampleRate);
+        await sendWavBytesForStt(wavBuffer);
+      }
+
+      async function recordWithDeviceMic(seconds = 4) {
+        if (busy || recorderState) return;
+        setBusy(true);
+        try {
+          const res = await fetch("/api/rec", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              seconds,
+              device_id: deviceId,
+              recipient_id: selectedRecipientId,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "Device microphone recording failed");
+          if (data.message) renderMessage(data.message);
+          refreshStatus();
+        } catch (err) {
+          addErrorBubble(err.message || String(err));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      chatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = textInput.value;
+        if (!text.trim() || busy) return;
+        textInput.value = "";
+        textInput.style.height = "auto";
+        sendTts(text);
+      });
+
+      sendTextBtn.addEventListener("click", () => {
+        const text = textInput.value;
+        if (!text.trim() || busy) return;
+        textInput.value = "";
+        textInput.style.height = "auto";
+        sendChatText(text);
+      });
+
+      textInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          chatForm.requestSubmit();
+        }
+      });
+
+      textInput.addEventListener("input", () => {
+        textInput.style.height = "auto";
+        textInput.style.height = Math.min(textInput.scrollHeight, 140) + "px";
+      });
+
+      document.querySelectorAll(".chip[data-text]").forEach((chip) => {
+        chip.addEventListener("click", () => sendTts(chip.dataset.text || ""));
+      });
+
+      toggleSettingsBtn.addEventListener("click", () => settingsBar.classList.toggle("open"));
+
+      applyUrlBtn.addEventListener("click", async () => {
+        const nextUrl = wsUrlInput.value.trim();
+        if (!nextUrl) return;
+        applyUrlBtn.disabled = true;
+        try {
+          await fetch("/api/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: nextUrl }),
+          });
+          await refreshStatus();
+        } finally {
+          applyUrlBtn.disabled = false;
+        }
+      });
+
+      clearChatBtn.addEventListener("click", () => {
+        chatMessages.querySelectorAll(".msg-row").forEach((el) => el.remove());
+        if (emptyState) emptyState.style.display = "";
+      });
+
+      recordBtn.addEventListener("click", startBrowserRecording);
+      stopRecordBtn.addEventListener("click", () => stopBrowserRecording(true));
+      cancelRecordBtn.addEventListener("click", () => stopBrowserRecording(false));
+      deviceRecBtn.addEventListener("click", () => recordWithDeviceMic(4));
+
+      uploadWavBtn.addEventListener("click", () => wavFileInput.click());
+      wavFileInput.addEventListener("change", async () => {
+        const file = wavFileInput.files && wavFileInput.files[0];
+        wavFileInput.value = "";
+        if (!file) return;
+        const buf = await file.arrayBuffer();
+        await sendWavBytesForStt(buf);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (recorderState) stopBrowserRecording(false);
+          if (profileModal.classList.contains("open") && cancelProfileBtn.style.display !== "none") {
+            profileModal.classList.remove("open");
+          }
+        }
+      });
+
+      let dragCounter = 0;
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragCounter += 1;
+        dropOverlay.classList.add("active");
+      });
+      window.addEventListener("dragleave", () => {
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) dropOverlay.classList.remove("active");
+      });
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.remove("active");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        const buf = await file.arrayBuffer();
+        await sendWavBytesForStt(buf);
+      });
+
+      window.addEventListener("beforeunload", () => {
+        try {
+          navigator.sendBeacon(
+            "/api/presence/leave",
+            new Blob([JSON.stringify({ device_id: deviceId })], { type: "application/json" })
+          );
+        } catch {}
+      });
+
+      async function init() {
+        await registerPresence();
+        connectEventStream();
+        await refreshStatus();
+        if (!sessionStorage.getItem("vc_handle") && !queryUser) {
+          openProfileModal(true);
+        }
+        setInterval(registerPresence, 10000);
+        setInterval(refreshStatus, 8000);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
