@@ -1,13 +1,12 @@
-"""Local web chatting UI for Piper TTS and faster-whisper STT without altering sender.py or receiver.py."""
+"""Local web chatting UI with unique user registration for Piper TTS and faster-whisper STT."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
+import getpass
 import json
 import os
-import re
 import socket
 import subprocess
 import sys
@@ -29,63 +28,95 @@ import websockets
 from websockets.protocol import State
 
 import sender
+from auth_store import AuthError, AuthStore
 
 UI_HTML_PATH = Path(__file__).resolve().parent / "chat_ui.html"
+DEFAULT_DB_PATH = Path(__file__).resolve().parent / "users.db"
 DEFAULT_UI_HOST = "127.0.0.1"
 DEFAULT_UI_PORT = 8080
 MAX_CLIPS = 100
 MAX_MESSAGES = 200
 PRESENCE_TTL_SECONDS = 25.0
-
-AVATAR_COLORS = (
-    "#38bdf8",
-    "#34d399",
-    "#f472b6",
-    "#a78bfa",
-    "#fbbf24",
-    "#fb7185",
-    "#2dd4bf",
-    "#60a5fa",
+HEADSET_KEYWORDS = (
+    "headphone",
+    "headset",
+    "earphone",
+    "earbud",
+    "airpod",
+    "buds",
+    "bluetooth",
+    "hands-free",
+    "handsfree",
+    "bthhf",
+    "a2dp",
+    "wireless",
+    "jabra",
+    "bose",
+    "sony wh",
+    "sony wf",
 )
+_sd_lock = threading.Lock()
 
 
-def short_tag_for(device_id: str) -> str:
-    digest = hashlib.sha1(device_id.encode("utf-8")).hexdigest()
-    return f"#{digest[:4]}"
+def is_headset_name(name: str) -> bool:
+    """Return True if an audio device name looks like headphones or Bluetooth audio."""
+    lowered = (name or "").lower()
+    return any(kw in lowered for kw in HEADSET_KEYWORDS)
 
 
-def color_for(device_id: str) -> str:
-    idx = int(hashlib.sha1(device_id.encode("utf-8")).hexdigest()[:8], 16) % len(AVATAR_COLORS)
-    return AVATAR_COLORS[idx]
+def inspect_audio_devices(refresh: bool = True) -> dict[str, Any]:
+    """Query host audio input/output devices and detect headphones or Bluetooth headsets."""
+    with _sd_lock:
+        if refresh:
+            try:
+                sd._terminate()
+                sd._initialize()
+            except Exception:
+                pass
+        devices = sd.query_devices()
+        default_pair = list(sd.default.device) if sd.default.device is not None else [-1, -1]
 
+    inputs: list[dict[str, Any]] = []
+    outputs: list[dict[str, Any]] = []
+    headset_inputs: list[str] = []
+    headset_outputs: list[str] = []
+    default_input: str | None = None
+    default_output: str | None = None
 
-def sanitize_handle(raw: str, fallback_tag: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9_.-]", "", raw.strip().lstrip("@"))[:24]
-    if not cleaned:
-        cleaned = f"user_{fallback_tag[1:]}"
-    return f"@{cleaned.lower()}"
+    for idx, dev in enumerate(devices):
+        name = str(dev.get("name", ""))
+        max_in = int(dev.get("max_input_channels", 0))
+        max_out = int(dev.get("max_output_channels", 0))
+        headset = is_headset_name(name)
+        if max_in > 0:
+            inputs.append({"index": idx, "name": name, "channels": max_in, "is_headset": headset})
+            if headset:
+                headset_inputs.append(name)
+            if idx == default_pair[0]:
+                default_input = name
+        if max_out > 0:
+            outputs.append({"index": idx, "name": name, "channels": max_out, "is_headset": headset})
+            if headset:
+                headset_outputs.append(name)
+            if idx == default_pair[1]:
+                default_output = name
 
-
-def sanitize_label(raw: str, user_agent: str) -> str:
-    cleaned = raw.strip()[:32]
-    if cleaned:
-        return cleaned
-    ua = user_agent.lower()
-    if "android" in ua:
-        return "Android"
-    if "iphone" in ua or "ipad" in ua:
-        return "iOS"
-    if "windows" in ua:
-        return "Windows Browser"
-    if "mac os" in ua or "macintosh" in ua:
-        return "macOS Browser"
-    if "linux" in ua:
-        return "Linux Browser"
-    return "Web Client"
+    headset_names = list(dict.fromkeys(headset_outputs + headset_inputs))
+    return {
+        "ok": True,
+        "inputs": inputs,
+        "outputs": outputs,
+        "default_input": default_input,
+        "default_output": default_output,
+        "headset_inputs": headset_inputs,
+        "headset_outputs": headset_outputs,
+        "headset_names": headset_names,
+        "headset_connected": bool(headset_names),
+    }
 
 
 class AudioClipStore:
-    """Thread-safe bounded in-memory store for WAV clips served to the chat UI."""
+    """Thread-safe bounded in-memory store for WAV clips served to authenticated UI clients."""
 
     def __init__(self, max_items: int = MAX_CLIPS) -> None:
         self._clips: OrderedDict[str, bytes] = OrderedDict()
@@ -106,11 +137,11 @@ class AudioClipStore:
 
 
 class ChatRoomStore:
-    """Tracks active user/device identities and shared/direct chat messages."""
+    """Tracks verified online sessions and shared/direct chat messages."""
 
     def __init__(self, max_messages: int = MAX_MESSAGES) -> None:
         self._cond = threading.Condition()
-        self._users: dict[str, dict[str, Any]] = {}
+        self._sessions: dict[str, dict[str, Any]] = {}
         self._messages: list[dict[str, Any]] = []
         self._next_msg_id = 1
         self._version = 0
@@ -118,143 +149,91 @@ class ChatRoomStore:
 
     def _prune_locked(self, now: float) -> bool:
         stale = [
-            uid
-            for uid, info in self._users.items()
+            sid
+            for sid, info in self._sessions.items()
             if now - info["last_seen_ts"] > PRESENCE_TTL_SECONDS
         ]
-        for uid in stale:
-            del self._users[uid]
+        for sid in stale:
+            del self._sessions[sid]
         return bool(stale)
 
-    def _public_user(self, info: dict[str, Any]) -> dict[str, Any]:
+    @staticmethod
+    def _public_session(info: dict[str, Any]) -> dict[str, Any]:
         return {
-            "device_id": info["device_id"],
+            "user_uid": info["user_uid"],
             "handle": info["handle"],
-            "short_tag": info["short_tag"],
-            "device_label": info["device_label"],
+            "display_name": info["display_name"],
+            "role": info["role"],
             "color": info["color"],
+            "session_id": info["session_id"],
+            "device_label": info["device_label"],
             "client_ip": info["client_ip"],
         }
 
-    def upsert_user(
-        self,
-        device_id: str,
-        handle: str,
-        device_label: str,
-        client_ip: str,
-        user_agent: str,
-    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        clean_id = (device_id or "").strip()[:64] or uuid.uuid4().hex
-        tag = short_tag_for(clean_id)
-        norm_handle = sanitize_handle(handle, tag)
-        norm_label = sanitize_label(device_label, user_agent)
+    def touch_session(self, profile: dict[str, Any]) -> list[dict[str, Any]]:
+        sid = profile["session_id"]
         now = time.monotonic()
-
         with self._cond:
             self._prune_locked(now)
-            existing = self._users.get(clean_id)
-            record = {
-                "device_id": clean_id,
-                "handle": norm_handle,
-                "short_tag": tag,
-                "device_label": norm_label,
-                "color": color_for(clean_id),
-                "client_ip": client_ip,
-                "last_seen_ts": now,
-            }
+            existing = self._sessions.get(sid)
+            record = {**profile, "last_seen_ts": now}
             changed = existing is None or any(
-                existing[k] != record[k] for k in ("handle", "device_label", "client_ip")
+                existing.get(k) != record.get(k)
+                for k in ("handle", "display_name", "role", "device_label", "client_ip")
             )
-            self._users[clean_id] = record
-            users = self._list_users_locked()
+            self._sessions[sid] = record
+            users = self._list_sessions_locked()
             if changed:
                 self._version += 1
                 self._cond.notify_all()
-            return self._public_user(record), users
+            return users
 
-    def remove_user(self, device_id: str) -> None:
-        if not device_id:
+    def remove_sessions(self, session_ids: list[str]) -> None:
+        if not session_ids:
             return
         with self._cond:
-            if device_id in self._users:
-                del self._users[device_id]
+            removed = False
+            for sid in session_ids:
+                if sid in self._sessions:
+                    del self._sessions[sid]
+                    removed = True
+            if removed:
                 self._version += 1
                 self._cond.notify_all()
 
-    def _list_users_locked(self) -> list[dict[str, Any]]:
+    def _list_sessions_locked(self) -> list[dict[str, Any]]:
         ordered = sorted(
-            self._users.values(),
-            key=lambda u: (u["handle"], u["short_tag"]),
+            self._sessions.values(),
+            key=lambda u: (u["handle"], u["session_id"]),
         )
-        return [self._public_user(u) for u in ordered]
+        return [self._public_session(u) for u in ordered]
 
-    def list_users(self) -> list[dict[str, Any]]:
+    def list_online(self) -> list[dict[str, Any]]:
         now = time.monotonic()
         with self._cond:
             if self._prune_locked(now):
                 self._version += 1
                 self._cond.notify_all()
-            return self._list_users_locked()
-
-    def resolve_sender(self, device_id: str | None, client_ip: str) -> dict[str, Any]:
-        if device_id:
-            with self._cond:
-                found = self._users.get(device_id)
-                if found is not None:
-                    return self._public_user(found)
-            tag = short_tag_for(device_id)
-            return {
-                "device_id": device_id,
-                "handle": sanitize_handle("", tag),
-                "short_tag": tag,
-                "device_label": "Web Client",
-                "color": color_for(device_id),
-                "client_ip": client_ip,
-            }
-
-        anon_id = f"anon-{client_ip}"
-        tag = short_tag_for(anon_id)
-        return {
-            "device_id": anon_id,
-            "handle": "@guest",
-            "short_tag": tag,
-            "device_label": "API Client",
-            "color": color_for(anon_id),
-            "client_ip": client_ip,
-        }
+            return self._list_sessions_locked()
 
     def add_message(
         self,
         kind: str,
-        sender_info: dict[str, Any],
+        sender_profile: dict[str, Any],
         text: str = "",
         summary: str = "",
         audio_url: str | None = None,
         stats: str = "",
-        recipient_id: str | None = None,
+        recipient_info: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        clean_recipient = recipient_id.strip() if recipient_id else None
+        recipient_uid = recipient_info["user_uid"] if recipient_info else None
         with self._cond:
-            recipient_info = None
-            if clean_recipient and clean_recipient in self._users:
-                recipient_info = self._public_user(self._users[clean_recipient])
-            elif clean_recipient:
-                tag = short_tag_for(clean_recipient)
-                recipient_info = {
-                    "device_id": clean_recipient,
-                    "handle": sanitize_handle("", tag),
-                    "short_tag": tag,
-                    "device_label": "Offline",
-                    "color": color_for(clean_recipient),
-                    "client_ip": "",
-                }
-
             msg = {
                 "id": self._next_msg_id,
                 "kind": kind,
-                "sender": sender_info,
+                "sender": self._public_session(sender_profile),
                 "recipient": recipient_info,
-                "recipient_id": clean_recipient,
+                "recipient_uid": recipient_uid,
                 "text": text,
                 "summary": summary,
                 "audio_url": audio_url,
@@ -270,31 +249,31 @@ class ChatRoomStore:
             return msg
 
     @staticmethod
-    def _visible_to(msg: dict[str, Any], viewer_id: str | None) -> bool:
-        recipient_id = msg.get("recipient_id")
-        if not recipient_id:
+    def _visible_to(msg: dict[str, Any], viewer_uid: str | None) -> bool:
+        recipient_uid = msg.get("recipient_uid")
+        if not recipient_uid:
             return True
-        if not viewer_id:
+        if not viewer_uid:
             return False
-        sender_id = (msg.get("sender") or {}).get("device_id")
-        return viewer_id == sender_id or viewer_id == recipient_id
+        sender_uid = (msg.get("sender") or {}).get("user_uid")
+        return viewer_uid == sender_uid or viewer_uid == recipient_uid
 
-    def snapshot(self, viewer_id: str | None = None, since_id: int = 0) -> dict[str, Any]:
+    def snapshot(self, viewer_uid: str | None = None, since_id: int = 0) -> dict[str, Any]:
         now = time.monotonic()
         with self._cond:
             self._prune_locked(now)
             messages = [
                 m
                 for m in self._messages
-                if m["id"] > since_id and self._visible_to(m, viewer_id)
+                if m["id"] > since_id and self._visible_to(m, viewer_uid)
             ]
             return {
                 "version": self._version,
-                "users": self._list_users_locked(),
+                "users": self._list_sessions_locked(),
                 "messages": messages,
             }
 
-    def wait_for_change(self, last_version: int, timeout: float = 1.0) -> int:
+    def wait_for_change(self, last_version: int, timeout: float = 10.0) -> int:
         with self._cond:
             if self._version == last_version:
                 self._cond.wait(timeout=timeout)
@@ -460,9 +439,10 @@ def make_handler(
     bridge: VoiceBridge,
     clips: AudioClipStore,
     room: ChatRoomStore,
+    auth: AuthStore,
     stop_event: threading.Event,
 ) -> type[BaseHTTPRequestHandler]:
-    """Build an HTTP request handler bound to the bridge, clip store, and multi-user room."""
+    """Build an authenticated HTTP request handler."""
 
     class ChatUIHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -472,6 +452,36 @@ def make_handler(
 
         def _client_ip(self) -> str:
             return self.client_address[0] if self.client_address else "127.0.0.1"
+
+        def _extract_token(self, query: dict[str, list[str]] | None = None) -> str | None:
+            auth_header = self.headers.get("Authorization", "").strip()
+            if auth_header.lower().startswith("bearer "):
+                return auth_header[7:].strip()
+            if query and "token" in query and query["token"]:
+                return query["token"][0].strip()
+            return None
+
+        def _require_user(self, query: dict[str, list[str]] | None = None) -> dict[str, Any] | None:
+            user = auth.authenticate(self._extract_token(query))
+            if user is None:
+                self._send_json(
+                    HTTPStatus.UNAUTHORIZED,
+                    {"ok": False, "error": "Authentication required. Please sign in or register."},
+                )
+                return None
+            return user
+
+        def _require_admin(self, query: dict[str, list[str]] | None = None) -> dict[str, Any] | None:
+            user = self._require_user(query)
+            if user is None:
+                return None
+            if user["role"] != "admin":
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"ok": False, "error": "Admin privileges are required for this action."},
+                )
+                return None
+            return user
 
         def _send_json(self, status: int, payload: dict[str, Any]) -> None:
             body = json.dumps(payload).encode("utf-8")
@@ -490,6 +500,15 @@ def make_handler(
                 raise ValueError("Payload exceeds maximum allowed size.")
             return self.rfile.read(length)
 
+        def _resolve_recipient(self, recipient_uid: Any) -> dict[str, Any] | None:
+            clean = str(recipient_uid or "").strip()
+            if not clean:
+                return None
+            found = auth.resolve_user_by_uid(clean)
+            if found is None:
+                raise AuthError("Selected recipient account does not exist.", 404)
+            return found
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
@@ -505,29 +524,72 @@ def make_handler(
                 self.wfile.write(html_bytes)
                 return
 
+            if path == "/api/auth/status":
+                self._send_json(HTTPStatus.OK, {"ok": True, **auth.registration_status()})
+                return
+
+            if path == "/api/auth/me":
+                user = self._require_user(query)
+                if user is None:
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "user": user})
+                return
+
             if path == "/api/status":
+                user = self._require_user(query)
+                if user is None:
+                    return
                 status = bridge.status()
-                status["users_count"] = len(room.list_users())
+                status["users_count"] = len(room.list_online())
                 self._send_json(HTTPStatus.OK, status)
                 return
 
             if path == "/api/users":
-                self._send_json(HTTPStatus.OK, {"ok": True, "users": room.list_users()})
+                if self._require_user(query) is None:
+                    return
+                self._send_json(HTTPStatus.OK, {"ok": True, "users": room.list_online()})
+                return
+
+            if path == "/api/audio-devices":
+                if self._require_user(query) is None:
+                    return
+                try:
+                    self._send_json(HTTPStatus.OK, inspect_audio_devices(refresh=True))
+                except Exception as exc:
+                    self._send_json(HTTPStatus.OK, {"ok": False, "headset_connected": False, "headset_names": [], "error": str(exc)})
                 return
 
             if path == "/api/room":
-                viewer_id = (query.get("device_id") or [None])[0]
+                user = self._require_user(query)
+                if user is None:
+                    return
                 since_raw = (query.get("since") or ["0"])[0]
                 try:
                     since_id = int(since_raw)
                 except ValueError:
                     since_id = 0
-                snap = room.snapshot(viewer_id=viewer_id, since_id=since_id)
+                snap = room.snapshot(viewer_uid=user["user_uid"], since_id=since_id)
                 self._send_json(HTTPStatus.OK, {"ok": True, **snap})
                 return
 
+            if path == "/api/admin/overview":
+                if self._require_admin(query) is None:
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "users": auth.list_users(),
+                        "invites": auth.list_invites(),
+                        **auth.registration_status(),
+                    },
+                )
+                return
+
             if path == "/api/events":
-                viewer_id = (query.get("device_id") or [None])[0]
+                user = self._require_user(query)
+                if user is None:
+                    return
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")
@@ -538,7 +600,7 @@ def make_handler(
                 last_version = -1
                 try:
                     while not stop_event.is_set():
-                        snap = room.snapshot(viewer_id=viewer_id, since_id=last_msg_id)
+                        snap = room.snapshot(viewer_uid=user["user_uid"], since_id=last_msg_id)
                         if snap["version"] != last_version:
                             last_version = snap["version"]
                             if snap["messages"]:
@@ -549,15 +611,16 @@ def make_handler(
                         else:
                             self.wfile.write(b": keepalive\n\n")
                             self.wfile.flush()
-                        last_version = room.wait_for_change(last_version, timeout=10.0)
-                        # Ensure any newly arrived messages are pushed on next iteration
-                        if last_version != snap["version"]:
+                        next_version = room.wait_for_change(last_version, timeout=10.0)
+                        if next_version != last_version:
                             last_version = -1
                 except (BrokenPipeError, ConnectionResetError, OSError):
                     return
                 return
 
             if path.startswith("/api/audio/") and path.endswith(".wav"):
+                if self._require_user(query) is None:
+                    return
                 clip_id = path[len("/api/audio/") : -len(".wav")]
                 wav_bytes = clips.get(clip_id)
                 if wav_bytes is None:
@@ -576,6 +639,7 @@ def make_handler(
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
+            query = parse_qs(parsed.query)
 
             try:
                 raw = self._read_body()
@@ -583,34 +647,109 @@ def make_handler(
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
-            if path == "/api/presence":
+            if path == "/api/auth/register":
                 try:
                     data = json.loads(raw.decode("utf-8")) if raw else {}
-                    device_id = str(data.get("device_id", "")).strip()
-                    handle = str(data.get("handle", ""))
-                    device_label = str(data.get("device_label", ""))
-                    me, users = room.upsert_user(
-                        device_id=device_id,
-                        handle=handle,
-                        device_label=device_label,
+                    profile, token = auth.register(
+                        handle=str(data.get("handle", "")),
+                        password=str(data.get("password", "")),
+                        display_name=str(data.get("display_name", "")),
+                        device_label=str(data.get("device_label", "")),
+                        invite_code=str(data.get("invite_code", "")),
                         client_ip=self._client_ip(),
                         user_agent=self.headers.get("User-Agent", ""),
                     )
-                    self._send_json(HTTPStatus.OK, {"ok": True, "user": me, "users": users})
+                    users = room.touch_session(profile)
+                    self._send_json(
+                        HTTPStatus.CREATED,
+                        {"ok": True, "token": token, "user": profile, "users": users},
+                    )
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
                 except Exception as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/auth/login":
+                try:
+                    data = json.loads(raw.decode("utf-8")) if raw else {}
+                    profile, token = auth.login(
+                        handle=str(data.get("handle", "")),
+                        password=str(data.get("password", "")),
+                        device_label=str(data.get("device_label", "")),
+                        client_ip=self._client_ip(),
+                        user_agent=self.headers.get("User-Agent", ""),
+                    )
+                    users = room.touch_session(profile)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {"ok": True, "token": token, "user": profile, "users": users},
+                    )
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/auth/logout":
+                token = self._extract_token(query)
+                if not token and raw:
+                    try:
+                        token = str(json.loads(raw.decode("utf-8")).get("token", ""))
+                    except Exception:
+                        pass
+                sid = auth.logout(token)
+                if sid:
+                    room.remove_sessions([sid])
+                self._send_json(HTTPStatus.OK, {"ok": True})
+                return
+
+            if path == "/api/auth/change-password":
+                user = self._require_user(query)
+                if user is None:
+                    return
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                    current_pw = str(data.get("current_password", ""))
+                    new_pw = str(data.get("new_password", ""))
+                    revoked_sids = auth.change_password(
+                        user_uid=user["user_uid"],
+                        current_password=current_pw,
+                        new_password=new_pw,
+                        keep_session_id=user["session_id"],
+                    )
+                    room.remove_sessions(revoked_sids)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "revoked_other_sessions": len(revoked_sids)})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/presence":
+                user = self._require_user(query)
+                if user is None:
+                    return
+                users = room.touch_session(user)
+                self._send_json(HTTPStatus.OK, {"ok": True, "user": user, "users": users})
                 return
 
             if path == "/api/presence/leave":
-                try:
-                    data = json.loads(raw.decode("utf-8")) if raw else {}
-                    room.remove_user(str(data.get("device_id", "")).strip())
-                    self._send_json(HTTPStatus.OK, {"ok": True})
-                except Exception as exc:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                token = self._extract_token(query)
+                if not token and raw:
+                    try:
+                        token = str(json.loads(raw.decode("utf-8")).get("token", ""))
+                    except Exception:
+                        pass
+                user = auth.authenticate(token)
+                if user is not None:
+                    room.remove_sessions([user["session_id"]])
+                self._send_json(HTTPStatus.OK, {"ok": True})
                 return
 
             if path == "/api/config":
+                if self._require_admin(query) is None:
+                    return
                 try:
                     data = json.loads(raw.decode("utf-8"))
                     new_url = str(data.get("url", "")).strip()
@@ -623,27 +762,107 @@ def make_handler(
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
+            if path == "/api/admin/invites":
+                admin = self._require_admin(query)
+                if admin is None:
+                    return
+                try:
+                    data = json.loads(raw.decode("utf-8")) if raw else {}
+                    max_uses = int(data.get("max_uses", 1))
+                    expires_hours_raw = data.get("expires_hours", 24)
+                    expires_hours = float(expires_hours_raw) if expires_hours_raw else None
+                    invite = auth.create_invite(
+                        admin_uid=admin["user_uid"],
+                        max_uses=max_uses,
+                        expires_hours=expires_hours,
+                    )
+                    self._send_json(HTTPStatus.CREATED, {"ok": True, "invite": invite})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/admin/invites/revoke":
+                if self._require_admin(query) is None:
+                    return
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                    auth.revoke_invite(str(data.get("code", "")))
+                    self._send_json(HTTPStatus.OK, {"ok": True})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/admin/users/status":
+                admin = self._require_admin(query)
+                if admin is None:
+                    return
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                    target_uid = str(data.get("user_uid", "")).strip()
+                    is_active = bool(data.get("is_active", False))
+                    revoked_sids = auth.set_user_active(admin["user_uid"], target_uid, is_active)
+                    room.remove_sessions(revoked_sids)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "revoked_sessions": len(revoked_sids)})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/admin/users/reset-password":
+                if self._require_admin(query) is None:
+                    return
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                    target_handle = str(data.get("handle", "")).strip()
+                    new_pw = str(data.get("new_password", ""))
+                    res = auth.reset_password(target_handle, new_pw)
+                    room.remove_sessions(res.get("revoked_sessions", []))
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "ok": True,
+                            "handle": res["handle"],
+                            "revoked_sessions": len(res.get("revoked_sessions", [])),
+                        },
+                    )
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
             if path == "/api/chat":
+                user = self._require_user(query)
+                if user is None:
+                    return
                 try:
                     data = json.loads(raw.decode("utf-8"))
                     text = str(data.get("text", "")).strip()
                     if not text:
                         raise ValueError("Message cannot be empty.")
-                    device_id = data.get("device_id")
-                    recipient_id = data.get("recipient_id")
-                    sender_info = room.resolve_sender(device_id, self._client_ip())
+                    recipient = self._resolve_recipient(data.get("recipient_uid"))
                     msg = room.add_message(
                         kind="chat",
-                        sender_info=sender_info,
+                        sender_profile=user,
                         text=text,
-                        recipient_id=recipient_id,
+                        recipient_info=recipient,
                     )
                     self._send_json(HTTPStatus.OK, {"ok": True, "message": msg})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
                 except Exception as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
             if path == "/api/tts":
+                user = self._require_user(query)
+                if user is None:
+                    return
                 try:
                     data = json.loads(raw.decode("utf-8"))
                     text = str(data.get("text", "")).strip()
@@ -653,34 +872,46 @@ def make_handler(
                     if play_on not in ("sender", "receiver", "both"):
                         raise ValueError("Invalid play_on value.")
                     play_local = bool(data.get("play_local", False))
-                    device_id = data.get("device_id")
-                    recipient_id = data.get("recipient_id")
+                    preview = bool(data.get("preview", False))
+                    require_headset = bool(data.get("require_headset", False))
+                    if play_local and require_headset and not inspect_audio_devices(refresh=True)["headset_connected"]:
+                        raise AuthError(
+                            "Local speaker playback blocked: connect headphones or Bluetooth, or disable 'Headphone / Bluetooth Only' in Settings.",
+                            403,
+                        )
+                    recipient = self._resolve_recipient(data.get("recipient_uid"))
 
                     result = bridge.tts(text, play_on=play_on, play_local=play_local, clips=clips)
-                    sender_info = room.resolve_sender(device_id, self._client_ip())
+                    if preview:
+                        self._send_json(HTTPStatus.OK, result)
+                        return
+
                     stats = f"Duration: {result.get('duration')}s • Synth: {result.get('synth_ms')}ms • Target: {play_on}"
                     msg = room.add_message(
                         kind="tts",
-                        sender_info=sender_info,
+                        sender_profile=user,
                         text=text,
                         summary="Played on receiver speaker" if play_on == "receiver" else "Synthesized speech",
                         audio_url=result.get("audio_url"),
                         stats=stats,
-                        recipient_id=recipient_id,
+                        recipient_info=recipient,
                     )
                     self._send_json(HTTPStatus.OK, {**result, "message": msg})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
                 except Exception as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
             if path == "/api/stt":
+                user = self._require_user(query)
+                if user is None:
+                    return
                 try:
                     if not raw:
                         raise ValueError("Empty audio payload.")
-                    device_id = self.headers.get("X-Device-Id")
-                    recipient_id = self.headers.get("X-Recipient-Id")
+                    recipient = self._resolve_recipient(self.headers.get("X-Recipient-Uid"))
                     result = bridge.stt(raw, clips=clips)
-                    sender_info = room.resolve_sender(device_id, self._client_ip())
                     stats = (
                         f"Language: {result.get('language')} • "
                         f"Duration: {result.get('duration')}s • "
@@ -688,28 +919,36 @@ def make_handler(
                     )
                     msg = room.add_message(
                         kind="stt",
-                        sender_info=sender_info,
+                        sender_profile=user,
                         text=result.get("text") or "(no speech detected)",
                         summary="Transcribed voice message",
                         audio_url=result.get("audio_url"),
                         stats=stats,
-                        recipient_id=recipient_id,
+                        recipient_info=recipient,
                     )
                     self._send_json(HTTPStatus.OK, {**result, "message": msg})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
                 except Exception as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
             if path == "/api/rec":
+                user = self._require_user(query)
+                if user is None:
+                    return
                 try:
                     data = json.loads(raw.decode("utf-8")) if raw else {}
                     seconds = float(data.get("seconds", 4.0))
                     if seconds <= 0 or seconds > 60:
                         raise ValueError("Duration must be between 0 and 60 seconds.")
-                    device_id = data.get("device_id")
-                    recipient_id = data.get("recipient_id")
+                    if bool(data.get("require_headset", False)) and not inspect_audio_devices(refresh=True)["headset_connected"]:
+                        raise AuthError(
+                            "Device mic blocked: connect headphones or Bluetooth, or disable 'Headphone / Bluetooth Only' in Settings.",
+                            403,
+                        )
+                    recipient = self._resolve_recipient(data.get("recipient_uid"))
                     result = bridge.rec(seconds, clips=clips)
-                    sender_info = room.resolve_sender(device_id, self._client_ip())
                     stats = (
                         f"Language: {result.get('language')} • "
                         f"Duration: {result.get('duration')}s • "
@@ -717,14 +956,16 @@ def make_handler(
                     )
                     msg = room.add_message(
                         kind="stt",
-                        sender_info=sender_info,
+                        sender_profile=user,
                         text=result.get("text") or "(no speech detected)",
                         summary=f"Recorded via sounddevice ({seconds:g}s)",
                         audio_url=result.get("audio_url"),
                         stats=stats,
-                        recipient_id=recipient_id,
+                        recipient_info=recipient,
                     )
                     self._send_json(HTTPStatus.OK, {**result, "message": msg})
+                except AuthError as exc:
+                    self._send_json(exc.status_code, {"ok": False, "error": str(exc)})
                 except sd.PortAudioError as exc:
                     self._send_json(
                         HTTPStatus.BAD_REQUEST,
@@ -753,7 +994,7 @@ def is_port_open(host: str, port: int) -> bool:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Launch a local web chatting UI for Piper TTS and faster-whisper STT."
+        description="Launch an authenticated local web chatting UI for Piper TTS and faster-whisper STT."
     )
     parser.add_argument(
         "--url",
@@ -770,6 +1011,34 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=DEFAULT_UI_PORT,
         help=f"Web UI bind port (default: {DEFAULT_UI_PORT})",
+    )
+    parser.add_argument(
+        "--db",
+        type=Path,
+        default=DEFAULT_DB_PATH,
+        help=f"SQLite user database path (default: {DEFAULT_DB_PATH.name})",
+    )
+    parser.add_argument(
+        "--registration",
+        choices=("invite", "open"),
+        default="invite",
+        help="Registration policy after first admin account is created (default: invite).",
+    )
+    parser.add_argument(
+        "--create-invite",
+        action="store_true",
+        help="Generate a single-use invite code in users.db, print it, and exit.",
+    )
+    parser.add_argument(
+        "--list-users",
+        action="store_true",
+        help="List registered handles and roles in users.db and exit.",
+    )
+    parser.add_argument(
+        "--reset-password",
+        metavar="HANDLE",
+        default=None,
+        help="Interactively reset the password for HANDLE in users.db and exit.",
     )
     parser.add_argument(
         "--no-autostart",
@@ -792,7 +1061,43 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    auth = AuthStore(args.db, registration_mode=args.registration)
+
+    if args.create_invite:
+        invite = auth.create_invite(admin_uid=None, max_uses=1, expires_hours=24.0)
+        print(f"Invite code (1 use, 24h): {invite['code']}")
+        auth.close()
+        return
+
+    if args.list_users:
+        users = auth.list_users()
+        if not users:
+            print("No registered users found.")
+        else:
+            for u in users:
+                status = "active" if u["is_active"] else "disabled"
+                print(f"{u['handle']} ({u['display_name']}) | role={u['role']} | {status}")
+        auth.close()
+        return
+
+    if args.reset_password is not None:
+        try:
+            new_pw = getpass.getpass(f"New password for {args.reset_password} (min 6 chars): ")
+            confirm_pw = getpass.getpass("Confirm new password: ")
+            if new_pw != confirm_pw:
+                print("Passwords did not match.", file=sys.stderr)
+                sys.exit(1)
+            updated = auth.reset_password(args.reset_password, new_pw)
+            print(f"Password updated for {updated['handle']} (role={updated['role']}).")
+        except AuthError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(1)
+        finally:
+            auth.close()
+        return
+
     if not UI_HTML_PATH.exists():
+        auth.close()
         raise FileNotFoundError(f"Missing UI template at {UI_HTML_PATH}")
 
     parsed = urlparse(args.url)
@@ -809,13 +1114,15 @@ def main() -> None:
     stop_event = threading.Event()
     httpd = QuietThreadingHTTPServer(
         (args.host, args.port),
-        make_handler(bridge, clips, room, stop_event),
+        make_handler(bridge, clips, room, auth, stop_event),
     )
 
     display_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
     ui_url = f"http://{display_host}:{args.port}"
     print(f"Voice Chat UI running at {ui_url} (receiver: {args.url})")
-    print("Open a second browser tab to simulate two separate users/devices.")
+    print(f"User registry: {args.db} (registration={args.registration})")
+    if not auth.has_users():
+        print("First-time setup: the first registered user becomes Admin.")
     print("Press Ctrl+C to stop.")
 
     if not args.no_browser:
@@ -829,6 +1136,7 @@ def main() -> None:
         stop_event.set()
         httpd.server_close()
         bridge.close()
+        auth.close()
         if local_proc is not None and local_proc.poll() is None:
             local_proc.terminate()
             try:
