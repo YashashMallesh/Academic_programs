@@ -3,3 +3,6 @@ __pycache__/
 *.onnx
 *.onnx.json
 *.wav
+*.db
+*.db-wal
+*.db-shm
