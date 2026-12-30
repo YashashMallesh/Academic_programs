@@ -1,28 +1,72 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Local Voice Chat — Multi-User Piper TTS &amp; faster-whisper STT</title>
+  <title>VoiceChat Local — Piper TTS &amp; faster-whisper STT</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --bg-elevated: #121826;
-      --bg-panel: #171f30;
-      --bg-hover: #1e2940;
-      --border: rgba(148, 163, 184, 0.16);
-      --border-strong: rgba(148, 163, 184, 0.3);
-      --text: #e2e8f0;
-      --text-muted: #94a3b8;
+      --bg: #080c14;
+      --bg-gradient: radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.12), transparent 40%),
+                     radial-gradient(circle at 12% 88%, rgba(99, 102, 241, 0.12), transparent 42%);
+      --surface-1: #0f1624;
+      --surface-2: #151e30;
+      --surface-3: #1c273d;
+      --surface-hover: #23314d;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #e6edf7;
+      --text-secondary: #9fb0c9;
+      --text-muted: #73849e;
       --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-      --user-bubble-border: rgba(96, 165, 250, 0.35);
-      --bot-bubble: #172033;
+      --accent-2: #6366f1;
+      --accent-soft: rgba(56, 189, 248, 0.13);
+      --self-bubble: linear-gradient(135deg, #2563eb, #1d4ed8);
+      --self-border: rgba(96, 165, 250, 0.42);
+      --self-text: #f8fafc;
+      --other-bubble: #162033;
       --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.15);
       --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.16);
       --danger: #ef4444;
-      --shadow: 0 14px 36px rgba(2, 6, 23, 0.45);
-      --radius: 16px;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --dm-soft: rgba(236, 72, 153, 0.15);
+      --dm-text: #f9a8d4;
+      --shadow-lg: 0 20px 50px rgba(2, 6, 23, 0.55);
+      --shadow-sm: 0 4px 14px rgba(2, 6, 23, 0.28);
+    }
+
+    html[data-theme="light"] {
+      --bg: #eef2f7;
+      --bg-gradient: radial-gradient(circle at 85% 10%, rgba(14, 165, 233, 0.12), transparent 42%),
+                     radial-gradient(circle at 12% 88%, rgba(99, 102, 241, 0.10), transparent 44%);
+      --surface-1: #ffffff;
+      --surface-2: #f6f8fc;
+      --surface-3: #eaf0f7;
+      --surface-hover: #dfe8f3;
+      --border: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(15, 23, 42, 0.20);
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --self-bubble: linear-gradient(135deg, #2563eb, #1d4ed8);
+      --self-border: rgba(37, 99, 235, 0.35);
+      --self-text: #ffffff;
+      --other-bubble: #f1f5f9;
+      --success: #16a34a;
+      --success-soft: rgba(22, 163, 74, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.14);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.10);
+      --dm-soft: rgba(219, 39, 119, 0.11);
+      --dm-text: #be185d;
+      --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.12);
+      --shadow-sm: 0 3px 10px rgba(15, 23, 42, 0.07);
     }
 
     * { box-sizing: border-box; }
@@ -31,113 +75,568 @@
       margin: 0;
       padding: 0;
       height: 100%;
-      background: radial-gradient(circle at top right, #16213a 0%, var(--bg) 52%);
+      background-color: var(--bg);
+      background-image: var(--bg-gradient);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
       line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app {
-      max-width: 1180px;
-      height: 100vh;
-      margin: 0 auto;
+    .hidden { display: none !important; }
+
+    svg.icon {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.42); }
+
+    /* Buttons & Inputs */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 550;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease, box-shadow 0.14s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      border-color: rgba(56, 189, 248, 0.7);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+
+    .btn-icon {
+      padding: 7px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .tag-verified { background: var(--success-soft); color: var(--success); }
+    .tag-admin { background: var(--warning-soft); color: var(--warning); }
+    .tag-dm { background: var(--dm-soft); color: var(--dm-text); }
+
+    /* Auth Screen */
+    .auth-screen {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
       display: flex;
       flex-direction: column;
-      padding: 14px 16px;
+      gap: 18px;
+    }
+
+    .auth-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.32);
+    }
+
+    .auth-hero h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-hero p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .feature-pill {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      background: var(--surface-2);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .auth-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .auth-tab.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+    }
+
+    .auth-note {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .auth-error {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 12.5px;
+    }
+
+    html[data-theme="light"] .auth-error { color: #b91c1c; }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .form-field input,
+    .form-field select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .form-field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .pw-toggle {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+
+    .pw-toggle:hover { color: var(--text); background: var(--surface-3); }
+
+    /* Main Workspace Shell */
+    .app-shell {
+      height: 100vh;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 300px 1fr;
       gap: 12px;
     }
 
-    .topbar {
+    /* Left Sidebar */
+    .sidebar {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .sidebar-brand {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sidebar-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sidebar-brand-left .brand-icon {
+      width: 36px;
+      height: 36px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+
+    .sidebar-brand-left h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-brand-left p {
+      margin: 1px 0 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .sidebar-search {
+      padding: 10px 12px 6px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px 7px 32px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    .search-box {
+      position: relative;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .sidebar-section-title {
+      padding: 10px 14px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .users-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .user-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 9px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .user-item:hover {
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+
+    .user-item.active {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.42);
+    }
+
+    .avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .avatar-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 750;
+      color: #08101e;
+    }
+
+    .online-indicator {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--success);
+      border: 2px solid var(--surface-1);
+    }
+
+    .user-info { min-width: 0; flex: 1; }
+
+    .user-name {
+      font-size: 13px;
+      font-weight: 620;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .unread-badge {
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #06121e;
+      font-size: 11px;
+      font-weight: 750;
+      display: grid;
+      place-items: center;
+    }
+
+    .sidebar-profile {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .profile-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .profile-actions .btn { flex: 1; font-size: 12px; padding: 6px 8px; }
+
+    /* Main Chat Area */
+    .chat-main {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .chat-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 12px 16px;
-      background: rgba(18, 24, 38, 0.88);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      gap: 10px;
+      background: var(--surface-1);
     }
 
-    .brand {
+    .chat-header-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      min-width: 0;
     }
 
-    .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #0ea5e9, #6366f1);
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 16px;
-      color: #fff;
-      flex-shrink: 0;
-    }
+    .mobile-menu-btn { display: none; }
 
-    .brand h1 {
+    .channel-title {
       margin: 0;
-      font-size: 16px;
-      font-weight: 650;
-      letter-spacing: -0.01em;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
-    .brand p {
-      margin: 2px 0 0;
+    .channel-sub {
+      margin: 1px 0 0;
       font-size: 12px;
       color: var(--text-muted);
     }
 
-    .topbar-controls {
+    .chat-header-right {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-    }
-
-    .identity-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      font-size: 12.5px;
-      cursor: pointer;
-    }
-
-    .identity-pill:hover {
-      border-color: var(--accent);
-    }
-
-    .avatar-dot {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: #08101e;
-      flex-shrink: 0;
     }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: var(--bg-panel);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       font-size: 12px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
     }
 
     .status-dot {
@@ -152,218 +651,82 @@
       box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
     }
 
-    .status-pill.error .status-dot {
-      background: var(--danger);
-    }
+    .status-pill.error .status-dot { background: var(--danger); }
 
-    .btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--bg-panel);
-      color: var(--text);
-      padding: 7px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      text-decoration: none;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
-    }
-
-    .btn:hover:not(:disabled) {
-      background: var(--bg-hover);
-      border-color: var(--border-strong);
-    }
-
-    .btn:active:not(:disabled) { transform: translateY(1px); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .btn-primary {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      border-color: rgba(56, 189, 248, 0.45);
-      color: #fff;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
-    }
-
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fecaca;
-    }
-
-    .btn-sm {
-      padding: 4px 9px;
-      font-size: 12px;
-      border-radius: 8px;
-    }
-
-    .settings-bar {
+    .settings-drawer {
       display: none;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       padding: 12px 16px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      font-size: 13px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
     }
 
-    .settings-bar.open { display: flex; }
+    .settings-drawer.open { display: flex; }
 
-    .field {
-      display: flex;
+    .switch-label {
+      display: inline-flex;
       align-items: center;
       gap: 8px;
-      color: var(--text-muted);
-    }
-
-    .field input[type="text"],
-    .field select {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 13px;
-      outline: none;
-    }
-
-    .field input[type="text"]:focus { border-color: var(--accent); }
-
-    .workspace {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: 260px 1fr;
-      gap: 12px;
-    }
-
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      background: rgba(18, 24, 38, 0.78);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-
-    .sidebar-header {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .users-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .user-item {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text);
-      border-radius: 12px;
-      padding: 8px 10px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      transition: background 0.12s ease, border-color 0.12s ease;
+      color: var(--text-secondary);
+      user-select: none;
     }
 
-    .user-item:hover {
-      background: var(--bg-panel);
-      border-color: var(--border);
+    .switch-input {
+      appearance: none;
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.16s ease;
     }
 
-    .user-item.active {
-      background: var(--accent-soft);
-      border-color: rgba(56, 189, 248, 0.45);
+    .switch-input::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.16s ease;
     }
 
-    .user-info {
-      min-width: 0;
-      flex: 1;
+    .switch-input:checked {
+      background: #0284c7;
+      border-color: #38bdf8;
     }
 
-    .user-name {
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .switch-input:checked::after {
+      transform: translateX(14px);
     }
 
-    .user-sub {
-      font-size: 11px;
-      color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .sidebar-footer {
-      padding: 10px 12px;
-      border-top: 1px solid var(--border);
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
-
-    .chat-container {
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      background: rgba(18, 24, 38, 0.78);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-
-    .chat-subheader {
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      background: rgba(18, 24, 38, 0.55);
-    }
-
+    /* Messages */
     .chat-messages {
       flex: 1;
       overflow-y: auto;
-      padding: 18px 18px 10px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .empty-state {
       margin: auto;
-      max-width: 500px;
+      max-width: 520px;
       text-align: center;
-      padding: 28px 20px;
-      color: var(--text-muted);
+      padding: 28px 22px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      color: var(--text-secondary);
     }
 
     .empty-state h2 {
@@ -375,6 +738,7 @@
     .empty-state p {
       margin: 0 0 16px;
       font-size: 13.5px;
+      color: var(--text-muted);
     }
 
     .quick-chips {
@@ -386,12 +750,14 @@
 
     .chip {
       border: 1px solid var(--border);
-      background: var(--bg-panel);
+      background: var(--surface-1);
       color: var(--text);
-      padding: 6px 12px;
+      padding: 7px 13px;
       border-radius: 999px;
       font-size: 12.5px;
+      font-family: inherit;
       cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
 
     .chip:hover {
@@ -401,19 +767,18 @@
 
     .msg-row {
       display: flex;
-      flex-direction: column;
+      gap: 10px;
       max-width: 78%;
       animation: fadeSlide 0.16s ease-out;
     }
 
     .msg-row.self {
       align-self: flex-end;
-      align-items: flex-end;
+      flex-direction: row-reverse;
     }
 
     .msg-row.other {
       align-self: flex-start;
-      align-items: flex-start;
     }
 
     @keyframes fadeSlide {
@@ -421,8 +786,30 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 750;
+      color: #08101e;
+      flex-shrink: 0;
+      margin-top: 18px;
+    }
+
+    .msg-content {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .msg-row.self .msg-content { align-items: flex-end; }
+    .msg-row.other .msg-content { align-items: flex-start; }
+
     .msg-meta {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-muted);
       margin-bottom: 4px;
       display: flex;
@@ -431,78 +818,121 @@
       gap: 6px;
     }
 
-    .sender-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-weight: 600;
+    .sender-name {
+      font-weight: 650;
       color: var(--text);
-    }
-
-    .sender-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      display: inline-block;
-    }
-
-    .tag {
-      padding: 1px 7px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-
-    .tag-dm {
-      background: rgba(244, 114, 182, 0.16);
-      color: #f9a8d4;
     }
 
     .bubble {
       padding: 11px 14px;
-      border-radius: 14px;
+      border-radius: 16px;
       border: 1px solid var(--border);
-      background: var(--bot-bubble);
+      background: var(--other-bubble);
       color: var(--text);
       word-break: break-word;
       white-space: pre-wrap;
+      box-shadow: var(--shadow-sm);
     }
 
     .msg-row.self .bubble {
-      background: linear-gradient(135deg, #1d4ed8, #1e40af);
-      border-color: var(--user-bubble-border);
-      color: #eff6ff;
-      border-bottom-right-radius: 4px;
+      background: var(--self-bubble);
+      border-color: var(--self-border);
+      color: var(--self-text);
+      border-bottom-right-radius: 5px;
     }
 
     .msg-row.other .bubble {
-      border-bottom-left-radius: 4px;
+      border-bottom-left-radius: 5px;
     }
 
     .bubble.error {
-      background: rgba(127, 29, 29, 0.35);
-      border-color: rgba(239, 68, 68, 0.45);
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.4);
       color: #fecaca;
     }
 
-    .audio-wrap {
-      margin-top: 8px;
+    html[data-theme="light"] .bubble.error { color: #991b1b; }
+
+    /* Custom Audio Player */
+    .audio-player {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      min-width: 245px;
+      max-width: 340px;
+    }
+
+    html[data-theme="light"] .msg-row.other .audio-player {
+      background: var(--surface-1);
+      border-color: var(--border);
+    }
+
+    .audio-play-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: #fff;
+      color: #0f172a;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.1s ease;
+    }
+
+    html[data-theme="light"] .msg-row.other .audio-play-btn {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    .audio-play-btn:hover { transform: scale(1.06); }
+
+    .audio-track-wrap {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
 
-    audio {
-      height: 34px;
-      max-width: 300px;
-      border-radius: 8px;
+    .audio-range {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+      height: 4px;
+      margin: 0;
     }
 
-    .bubble-actions {
+    .audio-times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .audio-speed-btn {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+
+    html[data-theme="light"] .msg-row.other .audio-speed-btn {
+      border-color: var(--border-strong);
+    }
+
+    .bubble-footer {
       margin-top: 8px;
       display: flex;
       flex-wrap: wrap;
@@ -511,19 +941,151 @@
     }
 
     .stat-text {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
-    .msg-row.self .stat-text { color: rgba(219, 234, 254, 0.8); }
+    .msg-row.self .stat-text { color: rgba(241, 245, 249, 0.78); }
 
+    .msg-action-btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: inherit;
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+    }
+
+    .msg-action-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    html[data-theme="light"] .msg-row.other .msg-action-btn {
+      border-color: var(--border);
+      background: var(--surface-1);
+    }
+
+    /* Processing Banner */
+    .activity-bar {
+      display: none;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 16px;
+      background: var(--accent-soft);
+      border-top: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 12.5px;
+      color: var(--accent);
+      font-weight: 550;
+    }
+
+    .activity-bar.active { display: flex; }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Composer */
     .composer-shell {
       border-top: 1px solid var(--border);
-      background: var(--bg-elevated);
-      padding: 12px 14px;
+      background: var(--surface-2);
+      padding: 12px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+
+    .voice-quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+    }
+
+    .btn-voice {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      border-color: rgba(45, 212, 191, 0.45);
+      color: #04131c;
+      font-weight: 700;
+    }
+
+    .btn-voice:hover:not(:disabled) {
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+    }
+
+    .quick-reply-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .quick-reply-chip:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--accent-soft);
+    }
+
+    .status-pill.warning .status-dot { background: var(--warning); }
+
+    .recording-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      font-size: 13px;
+    }
+
+    .recording-banner.active { display: flex; }
+
+    .rec-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--danger);
+      flex-shrink: 0;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(1.25); }
+    }
+
+    #micMeterCanvas {
+      width: 120px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(2, 6, 23, 0.28);
     }
 
     .composer-toolbar {
@@ -540,24 +1102,17 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
 
-    .composer-toolbar select {
-      background: var(--bg-panel);
+    .select-pill {
+      background: var(--surface-1);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 8px;
+      border-radius: 9px;
+      padding: 5px 9px;
       font-size: 12.5px;
-    }
-
-    .toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      user-select: none;
+      font-family: inherit;
     }
 
     .composer-row {
@@ -571,7 +1126,7 @@
       min-height: 44px;
       max-height: 140px;
       resize: none;
-      background: var(--bg-panel);
+      background: var(--surface-1);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -582,41 +1137,16 @@
       outline: none;
     }
 
-    textarea:focus { border-color: var(--accent); }
-
-    .recording-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      font-size: 13px;
-      color: #fecaca;
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
-    .recording-banner.active { display: flex; }
-
-    .pulse-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--danger);
-      display: inline-block;
-      margin-right: 8px;
-      animation: pulse 1s infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(1.25); }
-    }
-
+    /* Modals & Toasts */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.72);
+      background: rgba(2, 6, 23, 0.7);
       backdrop-filter: blur(6px);
       display: none;
       place-items: center;
@@ -628,47 +1158,62 @@
 
     .modal-card {
       width: 100%;
-      max-width: 420px;
-      background: var(--bg-elevated);
+      max-width: 640px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--surface-1);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: var(--shadow);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow-lg);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
     }
 
-    .modal-card h2 {
-      margin: 0;
-      font-size: 18px;
-    }
-
-    .modal-card p {
-      margin: 0;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .modal-field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .modal-field input {
-      background: var(--bg-panel);
+    .admin-section {
       border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-size: 14px;
-      outline: none;
+      background: var(--surface-2);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .modal-field input:focus { border-color: var(--accent); }
+    .admin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .admin-row:last-child { border-bottom: none; }
+
+    .toast-stack {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 80;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13px;
+      box-shadow: var(--shadow-lg);
+      animation: fadeSlide 0.16s ease-out;
+    }
 
     .drop-overlay {
       position: fixed;
@@ -680,173 +1225,478 @@
       font-size: 20px;
       font-weight: 600;
       color: var(--accent);
-      z-index: 50;
+      z-index: 70;
       pointer-events: none;
     }
 
     .drop-overlay.active { display: grid; }
 
-    @media (max-width: 820px) {
-      .workspace {
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.6);
+      z-index: 40;
+    }
+
+    @media (max-width: 860px) {
+      .app-shell {
         grid-template-columns: 1fr;
+        padding: 8px;
       }
+      .mobile-menu-btn { display: inline-flex; }
       .sidebar {
-        max-height: 170px;
+        position: fixed;
+        top: 10px;
+        bottom: 10px;
+        left: 10px;
+        width: 290px;
+        z-index: 45;
+        transform: translateX(-115%);
+        transition: transform 0.2s ease;
       }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
       .msg-row { max-width: 92%; }
     }
   </style>
 </head>
 <body>
-  <div id="dropOverlay" class="drop-overlay">Drop a .wav file to transcribe (STT)</div>
+  <div id="dropOverlay" class="drop-overlay">Drop a .wav file to transcribe (faster-whisper STT)</div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <div id="profileModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
-    <form id="profileForm" class="modal-card">
-      <h2 id="profileModalTitle">Set Your Chat Identity</h2>
-      <p>Pick a handle and device name so other tabs or devices can tell your messages apart.</p>
-      <label class="modal-field">
-        <span>User Handle (e.g. yashash, alex, or mobile number)</span>
-        <input id="handleInput" type="text" placeholder="yashash" maxlength="24" required />
+  <!-- Authentication Screen -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-hero">
+        <div class="brand-icon" aria-hidden="true">VC</div>
+        <div>
+          <h1>VoiceChat Local</h1>
+          <p>Verified accounts for Piper TTS &amp; faster-whisper STT</p>
+        </div>
+      </div>
+
+      <div class="feature-pills">
+        <span class="feature-pill">Local Piper TTS</span>
+        <span class="feature-pill">Offline Whisper STT</span>
+        <span class="feature-pill">Invite-Only Accounts</span>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tabLoginBtn" type="button" class="auth-tab active">Sign In</button>
+        <button id="tabRegisterBtn" type="button" class="auth-tab">Register</button>
+      </div>
+
+      <div id="authNotice" class="auth-note hidden"></div>
+      <div id="authError" class="auth-error hidden"></div>
+
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <label class="form-field">
+          <span>Unique Handle (3–24 chars, e.g. Ram)</span>
+          <input id="authHandle" type="text" placeholder="Ram" autocomplete="username" required />
+        </label>
+
+        <label id="authDisplayNameWrap" class="form-field hidden">
+          <span>Display Name</span>
+          <input id="authDisplayName" type="text" placeholder="Ram" maxlength="32" />
+        </label>
+
+        <label class="form-field">
+          <span>Password (min 6 characters)</span>
+          <div class="input-wrap">
+            <input id="authPassword" type="password" placeholder="Enter password" autocomplete="current-password" required style="padding-right:56px;" />
+            <button id="togglePwBtn" type="button" class="pw-toggle">Show</button>
+          </div>
+        </label>
+
+        <label id="authInviteWrap" class="form-field hidden">
+          <span>Admin Invite Code</span>
+          <input id="authInviteCode" type="text" placeholder="INV-XXXX-XXXX" />
+        </label>
+
+        <label class="form-field">
+          <span>Device Label (optional)</span>
+          <input id="authDeviceLabel" type="text" placeholder="Laptop / Phone / Tab 1" maxlength="32" />
+        </label>
+
+        <button id="authSubmitBtn" type="submit" class="btn btn-primary" style="padding:11px 14px; margin-top:4px;">
+          Sign In
+        </button>
+
+        <button id="forgotPwBtn" type="button" class="btn btn-sm" style="align-self:center; margin-top:2px;">
+          Forgot password?
+        </button>
+        <div id="forgotPwBox" class="auth-note hidden" style="font-size:12px;">
+          Members can ask the Admin to click <strong>Reset PW</strong> in the Admin Console.<br />
+          For Admin / local recovery, run in <code>voice</code>:<br />
+          <code>.\.venv\Scripts\python.exe chat_ui.py --reset-password @yashash_</code>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Change Password Modal (Signed-in User) -->
+  <div id="changePwModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="changePwTitle">
+    <form id="changePwForm" class="modal-card" style="max-width:420px;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h2 id="changePwTitle" style="margin:0; font-size:18px;">Change Your Password</h2>
+        <button id="closeChangePwBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div id="changePwError" class="auth-error hidden"></div>
+      <label class="form-field">
+        <span>Current Password</span>
+        <input id="curPwInput" type="password" autocomplete="current-password" required />
       </label>
-      <label class="modal-field">
-        <span>Device Label (e.g. Laptop, Phone, Browser Tab)</span>
-        <input id="deviceLabelInput" type="text" placeholder="Windows Browser" maxlength="32" />
+      <label class="form-field">
+        <span>New Password (min 6 characters)</span>
+        <input id="newPwInput" type="password" autocomplete="new-password" minlength="6" required />
       </label>
-      <div class="toolbar-group" style="justify-content: flex-end;">
-        <button id="cancelProfileBtn" type="button" class="btn">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save Identity</button>
+      <label class="form-field">
+        <span>Confirm New Password</span>
+        <input id="confirmPwInput" type="password" autocomplete="new-password" minlength="6" required />
+      </label>
+      <div class="toolbar-group" style="justify-content:flex-end;">
+        <button id="cancelChangePwBtn" type="button" class="btn">Cancel</button>
+        <button id="saveChangePwBtn" type="submit" class="btn btn-primary">Update Password</button>
       </div>
     </form>
   </div>
 
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">VC</div>
-        <div>
-          <h1>Local Voice Chat</h1>
-          <p>Multi-user Piper TTS &amp; faster-whisper STT (core unchanged)</p>
-        </div>
+  <!-- Admin Reset Password Modal -->
+  <div id="adminResetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adminResetTitle">
+    <form id="adminResetForm" class="modal-card" style="max-width:420px;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h2 id="adminResetTitle" style="margin:0; font-size:18px;">Reset User Password</h2>
+        <button id="closeAdminResetBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <p style="margin:0; font-size:13px; color:var(--text-muted);">
+        Set a new password for <strong id="adminResetHandleLabel">@user</strong>. Existing sessions for this account will be signed out.
+      </p>
+      <div id="adminResetError" class="auth-error hidden"></div>
+      <label class="form-field">
+        <span>New Password (min 6 characters)</span>
+        <input id="adminResetPwInput" type="password" minlength="6" required />
+      </label>
+      <div class="toolbar-group" style="justify-content:flex-end;">
+        <button id="cancelAdminResetBtn" type="button" class="btn">Cancel</button>
+        <button id="saveAdminResetBtn" type="submit" class="btn btn-primary">Reset Password</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="adminModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h2 id="adminTitle" style="margin:0; font-size:18px;">Admin Console — Invites &amp; Users</h2>
+        <button id="closeAdminBtn" type="button" class="btn btn-sm">Close</button>
       </div>
 
-      <div class="topbar-controls">
-        <button id="myIdentityBtn" type="button" class="identity-pill" title="Click to change handle or device label">
-          <span id="myAvatar" class="avatar-dot" style="background:#38bdf8">U</span>
-          <span id="myIdentityLabel">@user</span>
-        </button>
-        <div id="statusPill" class="status-pill" title="Receiver WebSocket status">
-          <span class="status-dot"></span>
-          <span id="statusText">Checking receiver...</span>
+      <div class="admin-section">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <strong>Invite Codes</strong>
+          <div class="toolbar-group">
+            <select id="inviteUsesSelect" class="select-pill">
+              <option value="1">1 use (recommended)</option>
+              <option value="3">3 uses</option>
+              <option value="5">5 uses</option>
+            </select>
+            <button id="createInviteBtn" type="button" class="btn btn-primary btn-sm">Generate Invite</button>
+          </div>
         </div>
-        <button id="toggleSettingsBtn" type="button" class="btn">Settings</button>
-        <button id="clearChatBtn" type="button" class="btn">Clear View</button>
+        <div id="newInviteBanner" class="auth-note hidden"></div>
+        <div id="adminInvitesList"></div>
       </div>
-    </header>
 
-    <section id="settingsBar" class="settings-bar" aria-label="Connection Settings">
-      <label class="field">
-        <span>Receiver WebSocket URL</span>
-        <input id="wsUrlInput" type="text" value="ws://127.0.0.1:8765" size="26" />
-      </label>
-      <button id="applyUrlBtn" type="button" class="btn btn-primary btn-sm">Connect</button>
-      <label class="toggle">
-        <input id="autoPlayToggle" type="checkbox" checked />
-        <span>Auto-play TTS in browser</span>
-      </label>
-      <label class="toggle">
-        <input id="localSpeakerToggle" type="checkbox" />
-        <span>Also play via Python sounddevice</span>
-      </label>
-    </section>
-
-    <div class="workspace">
-      <aside class="sidebar" aria-label="Online Users and Devices">
-        <div class="sidebar-header">
-          <span>Active Devices</span>
-          <span id="userCountBadge" class="tag">0</span>
-        </div>
-        <div id="usersList" class="users-list"></div>
-        <div class="sidebar-footer">
-          Open another browser tab (or another device on Wi-Fi later) to chat with a separate user identity.
-        </div>
-      </aside>
-
-      <main class="chat-container">
-        <div class="chat-subheader">
-          <div>
-            <strong>Channel:</strong>
-            <span id="activeTargetLabel">Everyone (Room)</span>
-          </div>
-          <span id="myTagHint" class="stat-text"></span>
-        </div>
-
-        <div id="chatMessages" class="chat-messages" aria-live="polite">
-          <div id="emptyState" class="empty-state">
-            <h2>Ready to Chat, Speak &amp; Transcribe</h2>
-            <p>
-              Send text via <strong>Send TTS</strong> (Piper speech) or <strong>Send Text</strong>,
-              or record / drop a <code>.wav</code> file for <strong>faster-whisper STT</strong>.
-            </p>
-            <div class="quick-chips">
-              <button type="button" class="chip" data-text="Hello! Local multi-user voice chat is ready.">
-                "Hello! Local multi-user voice chat is ready."
-              </button>
-              <button type="button" class="chip" data-text="How is the audio quality sounding today?">
-                "How is the audio quality sounding today?"
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="composer-shell">
-          <div id="recordingBanner" class="recording-banner">
-            <div>
-              <span class="pulse-dot"></span>
-              <span id="recordingStatus">Recording microphone... 00:00</span>
-            </div>
-            <div class="toolbar-group">
-              <button id="stopRecordBtn" type="button" class="btn btn-primary btn-sm">Stop &amp; Transcribe</button>
-              <button id="cancelRecordBtn" type="button" class="btn btn-danger btn-sm">Cancel</button>
-            </div>
-          </div>
-
-          <div class="composer-toolbar">
-            <div class="toolbar-group">
-              <label>
-                Audio target:
-                <select id="playOnSelect">
-                  <option value="sender">This UI / Sender</option>
-                  <option value="receiver">Receiver Speaker</option>
-                  <option value="both">Both Devices</option>
-                </select>
-              </label>
-            </div>
-            <div class="toolbar-group">
-              <button id="recordBtn" type="button" class="btn btn-sm">Record Mic (Browser)</button>
-              <button id="deviceRecBtn" type="button" class="btn btn-sm" title="Record 4 seconds using Python sounddevice">Device Mic (4s)</button>
-              <button id="uploadWavBtn" type="button" class="btn btn-sm">Upload .wav</button>
-              <input id="wavFileInput" type="file" accept=".wav,audio/wav" hidden />
-            </div>
-          </div>
-
-          <form id="chatForm" class="composer-row">
-            <textarea
-              id="textInput"
-              rows="1"
-              placeholder="Type a message (Enter sends TTS; Shift+Enter for newline)..."
-            ></textarea>
-            <button id="sendTextBtn" type="button" class="btn" title="Send text chat without TTS">Send Text</button>
-            <button id="sendBtn" type="submit" class="btn btn-primary">Send TTS</button>
-          </form>
-        </div>
-      </main>
+      <div class="admin-section">
+        <strong>Registered Accounts</strong>
+        <div id="adminUsersList"></div>
+      </div>
     </div>
+  </div>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <!-- Main Chat Application -->
+  <div id="appShell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="Channels and Verified Users">
+      <div class="sidebar-brand">
+        <div class="sidebar-brand-left">
+          <div class="brand-icon" aria-hidden="true">VC</div>
+          <div>
+            <h1>VoiceChat</h1>
+            <p>Piper + Whisper</p>
+          </div>
+        </div>
+        <button id="themeToggleBtn" type="button" class="btn btn-icon" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-search">
+        <div class="search-box">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="userSearchInput" class="search-input" type="text" placeholder="Filter users or channels..." />
+        </div>
+      </div>
+
+      <div class="sidebar-section-title">
+        <span>Channels &amp; Online Users</span>
+        <span id="userCountBadge" class="tag">0</span>
+      </div>
+
+      <div id="usersList" class="users-list"></div>
+
+      <div class="sidebar-profile">
+        <div class="profile-row">
+          <div class="avatar-wrap">
+            <div id="myAvatar" class="avatar-dot" style="background:#38bdf8">U</div>
+            <span class="online-indicator"></span>
+          </div>
+          <div class="user-info">
+            <div class="user-name">
+              <span id="myIdentityLabel">@user</span>
+              <span id="myRoleTag" class="tag tag-verified">Verified</span>
+            </div>
+            <div id="mySessionHint" class="user-sub">Device</div>
+          </div>
+        </div>
+        <div class="profile-actions">
+          <button id="openAdminBtn" type="button" class="btn hidden">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Admin
+          </button>
+          <button id="logoutBtn" type="button" class="btn btn-danger">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="chat-main">
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <button id="mobileMenuBtn" type="button" class="btn btn-icon mobile-menu-btn" aria-label="Open users sidebar">
+            <svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h2 class="channel-title">
+              <span id="activeTargetLabel"># Everyone (Room)</span>
+              <span id="activeTargetBadge" class="tag">Public Room</span>
+            </h2>
+            <p id="activeTargetSub" class="channel-sub">Messages and voice clips shared with all verified users</p>
+          </div>
+        </div>
+
+        <div class="chat-header-right">
+          <button id="headsetPill" type="button" class="status-pill warning" title="Headphone / Bluetooth audio guard status (click to configure in Settings)">
+            <span class="status-dot"></span>
+            <span id="headsetPillText">Checking headset...</span>
+          </button>
+          <div id="statusPill" class="status-pill" title="Receiver WebSocket status">
+            <span class="status-dot"></span>
+            <span id="statusText">Checking receiver...</span>
+          </div>
+          <button id="toggleSettingsBtn" type="button" class="btn">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Settings
+          </button>
+          <button id="clearChatBtn" type="button" class="btn">Clear View</button>
+        </div>
+      </header>
+
+      <section id="settingsDrawer" class="settings-drawer" aria-label="Connection and Audio Settings">
+        <div class="toolbar-group">
+          <span style="color:var(--text-secondary);">Receiver URL:</span>
+          <input id="wsUrlInput" class="select-pill" type="text" value="ws://127.0.0.1:8765" size="24" />
+          <button id="applyUrlBtn" type="button" class="btn btn-primary btn-sm">Connect</button>
+        </div>
+        <label class="switch-label">
+          <input id="autoPlayToggle" class="switch-input" type="checkbox" checked />
+          <span>Auto-play TTS in browser</span>
+        </label>
+        <label class="switch-label">
+          <input id="autoReadIncomingToggle" class="switch-input" type="checkbox" />
+          <span>Read incoming text aloud</span>
+        </label>
+        <label class="switch-label">
+          <input id="headsetOnlyToggle" class="switch-input" type="checkbox" checked />
+          <span>Headphone / Bluetooth Only (speech &amp; mic)</span>
+        </label>
+        <label class="switch-label">
+          <input id="localSpeakerToggle" class="switch-input" type="checkbox" />
+          <span>Also play via sounddevice</span>
+        </label>
+        <button id="refreshAudioBtn" type="button" class="btn btn-sm">Refresh Audio</button>
+        <span id="headsetDetailText" class="stat-text"></span>
+        <button id="openChangePwBtn" type="button" class="btn btn-sm">Change Password</button>
+      </section>
+
+      <div id="chatMessages" class="chat-messages" aria-live="polite">
+        <div id="emptyState" class="empty-state">
+          <h2>Start Talking Locally</h2>
+          <p>
+            Type below and click <strong>Send TTS</strong> to synthesize natural speech with Piper,
+            click <strong>Send Text</strong> for instant chat, or record / drop a <code>.wav</code> for Whisper STT.
+          </p>
+          <div class="quick-chips">
+            <button type="button" class="chip" data-text="Hello! Local voice chat is sounding great.">
+              "Hello! Local voice chat is sounding great."
+            </button>
+            <button type="button" class="chip" data-text="Can you hear me clearly on your device?">
+              "Can you hear me clearly on your device?"
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="activityBar" class="activity-bar">
+        <span class="spinner"></span>
+        <span id="activityText">Processing...</span>
+      </div>
+
+      <div class="composer-shell">
+        <div id="recordingBanner" class="recording-banner">
+          <div class="rec-left">
+            <span class="pulse-dot"></span>
+            <span id="recordingStatus">Recording microphone... 00:00</span>
+            <canvas id="micMeterCanvas" width="120" height="24"></canvas>
+          </div>
+          <div class="toolbar-group">
+            <button id="stopRecordBtn" type="button" class="btn btn-primary btn-sm">Stop &amp; Transcribe</button>
+            <button id="cancelRecordBtn" type="button" class="btn btn-danger btn-sm">Cancel</button>
+          </div>
+        </div>
+
+        <div class="voice-quick-bar" aria-label="Hands-Free Voice Shortcuts">
+          <div class="toolbar-group">
+            <button id="handsFreeSpeakBtn" type="button" class="btn btn-sm btn-voice" title="Tap once, speak, and it automatically stops &amp; transcribes when you pause">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+              Tap to Speak (Auto-Send)
+            </button>
+            <button id="readUnreadBtn" type="button" class="btn btn-sm" title="Listen to recent incoming messages aloud">
+              <svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              Listen Latest
+            </button>
+          </div>
+          <div class="toolbar-group">
+            <span style="font-size:11.5px; color:var(--text-muted);">Quick voice:</span>
+            <button type="button" class="quick-reply-chip" data-voice-reply="Busy right now, I'll reply soon.">Busy right now</button>
+            <button type="button" class="quick-reply-chip" data-voice-reply="On my way.">On my way</button>
+            <button type="button" class="quick-reply-chip" data-voice-reply="Give me five minutes.">In 5 mins</button>
+            <button type="button" class="quick-reply-chip" data-voice-reply="Got it, thanks!">Got it</button>
+          </div>
+        </div>
+
+        <div class="composer-toolbar">
+          <div class="toolbar-group">
+            <span>Audio target:</span>
+            <select id="playOnSelect" class="select-pill">
+              <option value="sender">This UI / Sender</option>
+              <option value="receiver">Receiver Speaker</option>
+              <option value="both">Both Devices</option>
+            </select>
+          </div>
+          <div class="toolbar-group">
+            <button id="recordBtn" type="button" class="btn btn-sm">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              Record Mic
+            </button>
+            <button id="deviceRecBtn" type="button" class="btn btn-sm" title="Record 4 seconds via Python sounddevice">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="10" width="3" height="4" rx="1"/><rect x="7" y="6" width="3" height="12" rx="1"/><rect x="12" y="3" width="3" height="18" rx="1"/><rect x="17" y="7" width="3" height="10" rx="1"/></svg>
+              Device Mic (4s)
+            </button>
+            <button id="uploadWavBtn" type="button" class="btn btn-sm">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Upload .wav
+            </button>
+            <input id="wavFileInput" type="file" accept=".wav,audio/wav" hidden />
+          </div>
+        </div>
+
+        <form id="chatForm" class="composer-row">
+          <textarea
+            id="textInput"
+            rows="1"
+            placeholder="Type a message (Enter sends TTS; Shift+Enter for newline)..."
+          ></textarea>
+          <button id="sendTextBtn" type="button" class="btn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Text
+          </button>
+          <button id="sendBtn" type="submit" class="btn btn-primary">
+            <svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            Send TTS
+          </button>
+        </form>
+      </div>
+    </main>
   </div>
 
   <script>
     (() => {
+      const htmlEl = document.documentElement;
+      const savedTheme = localStorage.getItem("vc_theme") || "dark";
+      htmlEl.setAttribute("data-theme", savedTheme);
+
+      const authScreen = document.getElementById("authScreen");
+      const appShell = document.getElementById("appShell");
+      const tabLoginBtn = document.getElementById("tabLoginBtn");
+      const tabRegisterBtn = document.getElementById("tabRegisterBtn");
+      const authForm = document.getElementById("authForm");
+      const authNotice = document.getElementById("authNotice");
+      const authError = document.getElementById("authError");
+      const authHandle = document.getElementById("authHandle");
+      const authDisplayNameWrap = document.getElementById("authDisplayNameWrap");
+      const authDisplayName = document.getElementById("authDisplayName");
+      const authPassword = document.getElementById("authPassword");
+      const togglePwBtn = document.getElementById("togglePwBtn");
+      const authInviteWrap = document.getElementById("authInviteWrap");
+      const authInviteCode = document.getElementById("authInviteCode");
+      const authDeviceLabel = document.getElementById("authDeviceLabel");
+      const authSubmitBtn = document.getElementById("authSubmitBtn");
+
+      const sidebar = document.getElementById("sidebar");
+      const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+      const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+      const themeToggleBtn = document.getElementById("themeToggleBtn");
+      const userSearchInput = document.getElementById("userSearchInput");
+      const usersList = document.getElementById("usersList");
+      const userCountBadge = document.getElementById("userCountBadge");
+
+      const myAvatar = document.getElementById("myAvatar");
+      const myIdentityLabel = document.getElementById("myIdentityLabel");
+      const myRoleTag = document.getElementById("myRoleTag");
+      const mySessionHint = document.getElementById("mySessionHint");
+      const openAdminBtn = document.getElementById("openAdminBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+
+      const activeTargetLabel = document.getElementById("activeTargetLabel");
+      const activeTargetBadge = document.getElementById("activeTargetBadge");
+      const activeTargetSub = document.getElementById("activeTargetSub");
+      const headsetPill = document.getElementById("headsetPill");
+      const headsetPillText = document.getElementById("headsetPillText");
+      const statusPill = document.getElementById("statusPill");
+      const statusText = document.getElementById("statusText");
+      const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
+      const settingsDrawer = document.getElementById("settingsDrawer");
+      const wsUrlInput = document.getElementById("wsUrlInput");
+      const applyUrlBtn = document.getElementById("applyUrlBtn");
+      const autoPlayToggle = document.getElementById("autoPlayToggle");
+      const autoReadIncomingToggle = document.getElementById("autoReadIncomingToggle");
+      const headsetOnlyToggle = document.getElementById("headsetOnlyToggle");
+      const localSpeakerToggle = document.getElementById("localSpeakerToggle");
+      const refreshAudioBtn = document.getElementById("refreshAudioBtn");
+      const headsetDetailText = document.getElementById("headsetDetailText");
+      const clearChatBtn = document.getElementById("clearChatBtn");
+      const handsFreeSpeakBtn = document.getElementById("handsFreeSpeakBtn");
+      const readUnreadBtn = document.getElementById("readUnreadBtn");
+
       const chatMessages = document.getElementById("chatMessages");
       const emptyState = document.getElementById("emptyState");
+      const activityBar = document.getElementById("activityBar");
+      const activityText = document.getElementById("activityText");
       const chatForm = document.getElementById("chatForm");
       const textInput = document.getElementById("textInput");
       const sendBtn = document.getElementById("sendBtn");
@@ -856,192 +1706,615 @@
       const uploadWavBtn = document.getElementById("uploadWavBtn");
       const wavFileInput = document.getElementById("wavFileInput");
       const playOnSelect = document.getElementById("playOnSelect");
-      const autoPlayToggle = document.getElementById("autoPlayToggle");
-      const localSpeakerToggle = document.getElementById("localSpeakerToggle");
-      const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
-      const settingsBar = document.getElementById("settingsBar");
-      const wsUrlInput = document.getElementById("wsUrlInput");
-      const applyUrlBtn = document.getElementById("applyUrlBtn");
-      const clearChatBtn = document.getElementById("clearChatBtn");
-      const statusPill = document.getElementById("statusPill");
-      const statusText = document.getElementById("statusText");
       const recordingBanner = document.getElementById("recordingBanner");
       const recordingStatus = document.getElementById("recordingStatus");
+      const micMeterCanvas = document.getElementById("micMeterCanvas");
       const stopRecordBtn = document.getElementById("stopRecordBtn");
       const cancelRecordBtn = document.getElementById("cancelRecordBtn");
       const dropOverlay = document.getElementById("dropOverlay");
+      const toastStack = document.getElementById("toastStack");
 
-      const usersList = document.getElementById("usersList");
-      const userCountBadge = document.getElementById("userCountBadge");
-      const activeTargetLabel = document.getElementById("activeTargetLabel");
-      const myIdentityBtn = document.getElementById("myIdentityBtn");
-      const myAvatar = document.getElementById("myAvatar");
-      const myIdentityLabel = document.getElementById("myIdentityLabel");
-      const myTagHint = document.getElementById("myTagHint");
+      const adminModal = document.getElementById("adminModal");
+      const closeAdminBtn = document.getElementById("closeAdminBtn");
+      const inviteUsesSelect = document.getElementById("inviteUsesSelect");
+      const createInviteBtn = document.getElementById("createInviteBtn");
+      const newInviteBanner = document.getElementById("newInviteBanner");
+      const adminInvitesList = document.getElementById("adminInvitesList");
+      const adminUsersList = document.getElementById("adminUsersList");
+      const forgotPwBtn = document.getElementById("forgotPwBtn");
+      const forgotPwBox = document.getElementById("forgotPwBox");
 
-      const profileModal = document.getElementById("profileModal");
-      const profileForm = document.getElementById("profileForm");
-      const handleInput = document.getElementById("handleInput");
-      const deviceLabelInput = document.getElementById("deviceLabelInput");
-      const cancelProfileBtn = document.getElementById("cancelProfileBtn");
+      const changePwModal = document.getElementById("changePwModal");
+      const changePwForm = document.getElementById("changePwForm");
+      const changePwError = document.getElementById("changePwError");
+      const curPwInput = document.getElementById("curPwInput");
+      const newPwInput = document.getElementById("newPwInput");
+      const confirmPwInput = document.getElementById("confirmPwInput");
+      const openChangePwBtn = document.getElementById("openChangePwBtn");
+      const closeChangePwBtn = document.getElementById("closeChangePwBtn");
+      const cancelChangePwBtn = document.getElementById("cancelChangePwBtn");
+      const saveChangePwBtn = document.getElementById("saveChangePwBtn");
 
-      function makeId() {
-        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-        return "dev-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
-      }
+      const adminResetModal = document.getElementById("adminResetModal");
+      const adminResetForm = document.getElementById("adminResetForm");
+      const adminResetHandleLabel = document.getElementById("adminResetHandleLabel");
+      const adminResetError = document.getElementById("adminResetError");
+      const adminResetPwInput = document.getElementById("adminResetPwInput");
+      const closeAdminResetBtn = document.getElementById("closeAdminResetBtn");
+      const cancelAdminResetBtn = document.getElementById("cancelAdminResetBtn");
+      const saveAdminResetBtn = document.getElementById("saveAdminResetBtn");
+      let adminResetTargetHandle = "";
 
-      // Per-tab identity so opening two browser tabs immediately simulates two users
-      let deviceId = sessionStorage.getItem("vc_device_id");
-      if (!deviceId) {
-        deviceId = makeId();
-        sessionStorage.setItem("vc_device_id", deviceId);
-      }
-
-      const queryUser = new URLSearchParams(window.location.search).get("user");
-      let myProfile = {
-        device_id: deviceId,
-        handle: queryUser || sessionStorage.getItem("vc_handle") || "",
-        device_label: sessionStorage.getItem("vc_device_label") || "",
-        short_tag: "",
-        color: "#38bdf8",
-      };
-
+      let authToken = sessionStorage.getItem("vc_auth_token") || "";
+      let authMode = "login";
+      let regStatus = { has_users: true, invite_required: true };
+      let myUser = null;
       let busy = false;
       let recorderState = null;
-      let selectedRecipientId = null; // null = Everyone
-      let activeUsers = [];
-      const renderedMsgIds = new Set();
+      let selectedRecipientUid = null; // null = Everyone
+      let activeSessions = [];
+      let allMessages = [];
+      const seenMsgIds = new Set();
+      const clearedBeforeIds = new Map(); // channelKey -> max cleared msg id
+      const unreadCounts = new Map(); // channelKey -> count
       let eventSource = null;
       let initialSyncDone = false;
+      let presenceTimer = null;
+      let statusTimer = null;
+      let audioTimer = null;
+      let activeAudioEl = null;
+      const speechQueue = [];
+      let speakingQueueActive = false;
+      let headsetStatus = { connected: false, names: [] };
 
-      function setBusy(nextBusy) {
+      const HEADSET_KEYWORDS = [
+        "headphone", "headset", "earphone", "earbud", "airpod", "buds",
+        "bluetooth", "hands-free", "handsfree", "bthhf", "a2dp", "wireless",
+        "jabra", "bose", "sony wh", "sony wf"
+      ];
+
+      headsetOnlyToggle.checked = localStorage.getItem("vc_require_headset") !== "false";
+      autoReadIncomingToggle.checked = localStorage.getItem("vc_auto_read_incoming") === "true";
+
+      function isHeadsetLabel(label) {
+        const low = (label || "").toLowerCase();
+        return HEADSET_KEYWORDS.some((kw) => low.includes(kw));
+      }
+
+      function updateHeadsetUI() {
+        const guardOn = headsetOnlyToggle.checked;
+        if (!guardOn) {
+          headsetPill.className = "status-pill";
+          headsetPillText.textContent = headsetStatus.connected
+            ? `Headset Guard: Off (${headsetStatus.names[0]})`
+            : "Headset Guard: Off";
+          headsetDetailText.textContent = headsetStatus.connected
+            ? `Detected: ${headsetStatus.names.join(", ")}`
+            : "Speakers & mic allowed (Headphone/BT Only is OFF)";
+          return;
+        }
+        if (headsetStatus.connected) {
+          headsetPill.className = "status-pill connected";
+          headsetPillText.textContent = `Headset: ${headsetStatus.names[0]}`;
+          headsetDetailText.textContent = `Connected: ${headsetStatus.names.join(", ")}`;
+        } else {
+          headsetPill.className = "status-pill warning";
+          headsetPillText.textContent = "Headset Only: Blocked";
+          headsetDetailText.textContent = "No headphone or Bluetooth detected (speech & mic paused)";
+        }
+      }
+
+      async function refreshAudioDevices() {
+        const foundNames = new Set();
+        try {
+          if (authToken) {
+            const res = await apiFetch("/api/audio-devices");
+            const data = await res.json();
+            if (data.ok && Array.isArray(data.headset_names)) {
+              for (const n of data.headset_names) foundNames.add(n);
+            }
+          }
+        } catch {}
+
+        try {
+          if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+            const devs = await navigator.mediaDevices.enumerateDevices();
+            for (const d of devs) {
+              if ((d.kind === "audioinput" || d.kind === "audiooutput") && isHeadsetLabel(d.label)) {
+                foundNames.add(d.label);
+              }
+            }
+          }
+        } catch {}
+
+        headsetStatus = {
+          connected: foundNames.size > 0,
+          names: Array.from(foundNames),
+        };
+        updateHeadsetUI();
+        if (headsetOnlyToggle.checked && !headsetStatus.connected && activeAudioEl && !activeAudioEl.paused) {
+          activeAudioEl.pause();
+        }
+      }
+
+      function canUseSpeechOrMic(kindLabel, { silent = false } = {}) {
+        if (!headsetOnlyToggle.checked || headsetStatus.connected) return true;
+        if (!silent) {
+          showToast(`${kindLabel} blocked: connect headphones/Bluetooth or turn off 'Headphone / Bluetooth Only' in Settings.`);
+        }
+        return false;
+      }
+
+      headsetOnlyToggle.addEventListener("change", () => {
+        localStorage.setItem("vc_require_headset", String(headsetOnlyToggle.checked));
+        updateHeadsetUI();
+        showToast(headsetOnlyToggle.checked
+          ? "Headphone / Bluetooth Only enabled"
+          : "Headphone / Bluetooth Only turned off (speakers & mic allowed)");
+      });
+
+      autoReadIncomingToggle.addEventListener("change", () => {
+        localStorage.setItem("vc_auto_read_incoming", String(autoReadIncomingToggle.checked));
+        showToast(autoReadIncomingToggle.checked
+          ? "Incoming text messages will be read aloud"
+          : "Auto-read incoming messages turned off");
+      });
+
+      refreshAudioBtn.addEventListener("click", async () => {
+        await refreshAudioDevices();
+        showToast(headsetStatus.connected
+          ? `Headset detected: ${headsetStatus.names[0]}`
+          : "No headphone or Bluetooth device detected");
+      });
+
+      headsetPill.addEventListener("click", () => {
+        settingsDrawer.classList.add("open");
+      });
+
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener("devicechange", () => {
+          refreshAudioDevices().catch(() => {});
+        });
+      }
+
+      function showToast(message) {
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = message;
+        toastStack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 2200);
+      }
+
+      function channelKeyFor(uid) {
+        return uid || "__room__";
+      }
+
+      function formatClock(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return "0:00";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${String(s).padStart(2, "0")}`;
+      }
+
+      function authHeaders(extra = {}) {
+        const headers = { ...extra };
+        if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+        return headers;
+      }
+
+      async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+          ...options,
+          headers: authHeaders(options.headers || {}),
+        });
+        if (res.status === 401) {
+          handleUnauthorized();
+          throw new Error("Session expired or unauthorized. Please sign in again.");
+        }
+        return res;
+      }
+
+      function withToken(url) {
+        if (!url || !authToken) return url;
+        const sep = url.includes("?") ? "&" : "?";
+        return `${url}${sep}token=${encodeURIComponent(authToken)}`;
+      }
+
+      themeToggleBtn.addEventListener("click", () => {
+        const next = htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        htmlEl.setAttribute("data-theme", next);
+        localStorage.setItem("vc_theme", next);
+      });
+
+      togglePwBtn.addEventListener("click", () => {
+        const showing = authPassword.type === "text";
+        authPassword.type = showing ? "password" : "text";
+        togglePwBtn.textContent = showing ? "Show" : "Hide";
+      });
+
+      mobileMenuBtn.addEventListener("click", () => {
+        sidebar.classList.add("open");
+        sidebarBackdrop.classList.add("open");
+      });
+
+      sidebarBackdrop.addEventListener("click", () => {
+        sidebar.classList.remove("open");
+        sidebarBackdrop.classList.remove("open");
+      });
+
+      function setAuthMode(mode) {
+        authMode = mode;
+        authError.classList.add("hidden");
+        tabLoginBtn.classList.toggle("active", mode === "login");
+        tabRegisterBtn.classList.toggle("active", mode === "register");
+
+        const isReg = mode === "register";
+        authDisplayNameWrap.classList.toggle("hidden", !isReg);
+        authInviteWrap.classList.toggle("hidden", !(isReg && regStatus.invite_required));
+        authInviteCode.required = Boolean(isReg && regStatus.invite_required);
+        authPassword.autocomplete = isReg ? "new-password" : "current-password";
+        authSubmitBtn.textContent = isReg
+          ? (regStatus.has_users ? "Create Verified Account" : "Create Admin Account")
+          : "Sign In";
+
+        if (isReg && !regStatus.has_users) {
+          authNotice.textContent = "First-time setup: the first registered account automatically becomes Admin.";
+          authNotice.classList.remove("hidden");
+        } else if (isReg && regStatus.invite_required) {
+          authNotice.textContent = "Registration requires a valid invite code generated by the Admin.";
+          authNotice.classList.remove("hidden");
+        } else {
+          authNotice.classList.add("hidden");
+        }
+      }
+
+      async function loadAuthStatus() {
+        try {
+          const res = await fetch("/api/auth/status");
+          const data = await res.json();
+          regStatus = data;
+          setAuthMode(!data.has_users ? "register" : authMode);
+        } catch {}
+      }
+
+      function showAuthScreen(message = "") {
+        if (eventSource) { eventSource.close(); eventSource = null; }
+        if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+        if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+        appShell.classList.add("hidden");
+        authScreen.classList.remove("hidden");
+        if (message) {
+          authError.textContent = message;
+          authError.classList.remove("hidden");
+        } else {
+          authError.classList.add("hidden");
+        }
+        loadAuthStatus();
+      }
+
+      function handleUnauthorized() {
+        authToken = "";
+        myUser = null;
+        sessionStorage.removeItem("vc_auth_token");
+        showAuthScreen("Your session ended. Please sign in.");
+      }
+
+      tabLoginBtn.addEventListener("click", () => setAuthMode("login"));
+      tabRegisterBtn.addEventListener("click", () => setAuthMode("register"));
+      forgotPwBtn.addEventListener("click", () => forgotPwBox.classList.toggle("hidden"));
+
+      authForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        authError.classList.add("hidden");
+        authSubmitBtn.disabled = true;
+        try {
+          const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+          const payload = {
+            handle: authHandle.value.trim(),
+            password: authPassword.value,
+            device_label: authDeviceLabel.value.trim(),
+          };
+          if (authMode === "register") {
+            payload.display_name = authDisplayName.value.trim();
+            payload.invite_code = authInviteCode.value.trim();
+          }
+
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "Authentication failed");
+
+          authToken = data.token;
+          sessionStorage.setItem("vc_auth_token", authToken);
+          authPassword.value = "";
+          authInviteCode.value = "";
+          await enterApp(data.user);
+        } catch (err) {
+          authError.textContent = err.message || String(err);
+          authError.classList.remove("hidden");
+        } finally {
+          authSubmitBtn.disabled = false;
+        }
+      });
+
+      function setBusy(nextBusy, label = "") {
         busy = nextBusy;
         sendBtn.disabled = nextBusy;
         sendTextBtn.disabled = nextBusy;
         recordBtn.disabled = nextBusy || Boolean(recorderState);
+        handsFreeSpeakBtn.disabled = nextBusy || Boolean(recorderState);
         deviceRecBtn.disabled = nextBusy || Boolean(recorderState);
         uploadWavBtn.disabled = nextBusy || Boolean(recorderState);
+        if (nextBusy && label) {
+          activityText.textContent = label;
+          activityBar.classList.add("active");
+        } else {
+          activityBar.classList.remove("active");
+        }
       }
 
       function scrollToBottom() {
         chatMessages.scrollTop = chatMessages.scrollHeight;
       }
 
-      function hideEmptyState() {
-        if (emptyState) emptyState.style.display = "none";
-      }
-
       function updateIdentityUI() {
-        const displayHandle = myProfile.handle || "@guest";
-        const initial = displayHandle.replace(/^@/, "").slice(0, 1).toUpperCase() || "U";
+        if (!myUser) return;
+        const initial = myUser.handle.replace(/^@/, "").slice(0, 1).toUpperCase() || "U";
         myAvatar.textContent = initial;
-        myAvatar.style.background = myProfile.color || "#38bdf8";
-        myIdentityLabel.textContent = `${displayHandle} ${myProfile.short_tag || ""}`.trim();
-        myTagHint.textContent = myProfile.device_label
-          ? `Signed in as ${displayHandle} ${myProfile.short_tag} (${myProfile.device_label})`
-          : "";
+        myAvatar.style.background = myUser.color || "#38bdf8";
+        myIdentityLabel.textContent = myUser.handle;
+        myRoleTag.textContent = myUser.role === "admin" ? "Admin" : "Verified";
+        myRoleTag.className = "tag " + (myUser.role === "admin" ? "tag-admin" : "tag-verified");
+        mySessionHint.textContent = `${myUser.session_id} • ${myUser.device_label}`;
+
+        const isAdmin = myUser.role === "admin";
+        openAdminBtn.classList.toggle("hidden", !isAdmin);
+        wsUrlInput.disabled = !isAdmin;
+        applyUrlBtn.disabled = !isAdmin;
       }
 
-      function updateTargetLabel() {
-        if (!selectedRecipientId) {
-          activeTargetLabel.textContent = "Everyone (Room)";
+      function updateHeaderForChannel() {
+        if (!selectedRecipientUid) {
+          activeTargetLabel.textContent = "# Everyone (Room)";
+          activeTargetBadge.textContent = "Public Room";
+          activeTargetBadge.className = "tag";
+          activeTargetSub.textContent = "Messages and voice clips shared with all verified users";
           return;
         }
-        const target = activeUsers.find((u) => u.device_id === selectedRecipientId);
+        const target = activeSessions.find((u) => u.user_uid === selectedRecipientUid);
         if (target) {
-          activeTargetLabel.textContent = `Direct to ${target.handle} ${target.short_tag} (${target.device_label})`;
+          activeTargetLabel.textContent = `${target.handle} (${target.display_name})`;
+          activeTargetBadge.textContent = "Direct Message";
+          activeTargetBadge.className = "tag tag-dm";
+          activeTargetSub.textContent = `Private thread with ${target.handle} • ${target.device_label}`;
         } else {
-          selectedRecipientId = null;
-          activeTargetLabel.textContent = "Everyone (Room)";
+          selectedRecipientUid = null;
+          updateHeaderForChannel();
         }
       }
 
-      function renderUsers(users) {
-        activeUsers = users || [];
-        userCountBadge.textContent = String(activeUsers.length);
+      function selectChannel(uid) {
+        selectedRecipientUid = uid;
+        unreadCounts.delete(channelKeyFor(uid));
+        sidebar.classList.remove("open");
+        sidebarBackdrop.classList.remove("open");
+        renderUsers(activeSessions);
+        updateHeaderForChannel();
+        renderActiveConversation();
+      }
+
+      function renderUsers(sessions) {
+        activeSessions = sessions || [];
+        userCountBadge.textContent = String(activeSessions.length);
         usersList.innerHTML = "";
+        const filter = userSearchInput.value.trim().toLowerCase();
 
-        const everyoneBtn = document.createElement("button");
-        everyoneBtn.type = "button";
-        everyoneBtn.className = "user-item" + (selectedRecipientId === null ? " active" : "");
-        everyoneBtn.innerHTML = `
-          <span class="avatar-dot" style="background:#38bdf8">#</span>
-          <div class="user-info">
-            <div class="user-name">Everyone (Room)</div>
-            <div class="user-sub">Broadcast to all connected devices</div>
-          </div>
-        `;
-        everyoneBtn.addEventListener("click", () => {
-          selectedRecipientId = null;
-          renderUsers(activeUsers);
-          updateTargetLabel();
-        });
-        usersList.appendChild(everyoneBtn);
+        if (!filter || "everyone room".includes(filter)) {
+          const roomUnread = unreadCounts.get("__room__") || 0;
+          const everyoneBtn = document.createElement("button");
+          everyoneBtn.type = "button";
+          everyoneBtn.className = "user-item" + (selectedRecipientUid === null ? " active" : "");
+          everyoneBtn.innerHTML = `
+            <div class="avatar-wrap">
+              <div class="avatar-dot" style="background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff">#</div>
+            </div>
+            <div class="user-info">
+              <div class="user-name">Everyone (Room)</div>
+              <div class="user-sub">Shared voice &amp; text channel</div>
+            </div>
+            ${roomUnread ? `<span class="unread-badge">${roomUnread}</span>` : ""}
+          `;
+          everyoneBtn.addEventListener("click", () => selectChannel(null));
+          usersList.appendChild(everyoneBtn);
+        }
 
-        for (const u of activeUsers) {
-          const isMe = u.device_id === deviceId;
+        for (const u of activeSessions) {
+          const haystack = `${u.handle} ${u.display_name} ${u.device_label} ${u.client_ip}`.toLowerCase();
+          if (filter && !haystack.includes(filter)) continue;
+
+          const isMe = myUser && u.user_uid === myUser.user_uid;
+          const unread = unreadCounts.get(u.user_uid) || 0;
+
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "user-item" + (!isMe && selectedRecipientId === u.device_id ? " active" : "");
-          if (isMe) btn.title = "Your current device";
+          btn.className = "user-item" + (!isMe && selectedRecipientUid === u.user_uid ? " active" : "");
 
-          const dot = document.createElement("span");
+          const avatarWrap = document.createElement("div");
+          avatarWrap.className = "avatar-wrap";
+          const dot = document.createElement("div");
           dot.className = "avatar-dot";
           dot.style.background = u.color || "#38bdf8";
-          dot.textContent = (u.handle || "@u").replace(/^@/, "").slice(0, 1).toUpperCase();
+          dot.textContent = u.handle.replace(/^@/, "").slice(0, 1).toUpperCase();
+          const onlineDot = document.createElement("span");
+          onlineDot.className = "online-indicator";
+          avatarWrap.append(dot, onlineDot);
 
           const info = document.createElement("div");
           info.className = "user-info";
-
           const name = document.createElement("div");
           name.className = "user-name";
-          name.textContent = `${u.handle} ${u.short_tag}${isMe ? " (You)" : ""}`;
+          const nameTxt = document.createElement("span");
+          nameTxt.textContent = `${u.handle}${isMe ? " (You)" : ""}`;
+          const roleBadge = document.createElement("span");
+          roleBadge.className = "tag " + (u.role === "admin" ? "tag-admin" : "tag-verified");
+          roleBadge.textContent = u.role === "admin" ? "Admin" : "Verified";
+          name.append(nameTxt, roleBadge);
 
           const sub = document.createElement("div");
           sub.className = "user-sub";
           sub.textContent = `${u.device_label} • ${u.client_ip}`;
-
           info.append(name, sub);
-          btn.append(dot, info);
+
+          btn.append(avatarWrap, info);
+          if (!isMe && unread > 0) {
+            const badge = document.createElement("span");
+            badge.className = "unread-badge";
+            badge.textContent = String(unread);
+            btn.appendChild(badge);
+          }
 
           btn.addEventListener("click", () => {
-            if (isMe) {
-              openProfileModal(true);
-              return;
-            }
-            selectedRecipientId = u.device_id;
-            renderUsers(activeUsers);
-            updateTargetLabel();
+            if (!isMe) selectChannel(u.user_uid);
           });
           usersList.appendChild(btn);
         }
 
-        updateTargetLabel();
+        updateHeaderForChannel();
       }
 
-      function renderMessage(msg, { isHistory = false } = {}) {
-        if (msg.id && renderedMsgIds.has(msg.id)) return;
-        if (msg.id) renderedMsgIds.add(msg.id);
+      userSearchInput.addEventListener("input", () => renderUsers(activeSessions));
 
-        hideEmptyState();
+      function msgChannelKey(msg) {
+        if (!msg.recipient_uid) return "__room__";
+        const sUid = (msg.sender || {}).user_uid;
+        if (myUser && sUid === myUser.user_uid) return msg.recipient_uid;
+        return sUid || "__room__";
+      }
+
+      function buildAudioPlayer(audioUrl, autoPlay) {
+        const audio = new Audio(audioUrl);
+        audio.preload = "metadata";
+
+        const wrap = document.createElement("div");
+        wrap.className = "audio-player";
+
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "audio-play-btn";
+        playBtn.setAttribute("aria-label", "Play audio");
+        const playSvg = `<svg class="icon" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+        const pauseSvg = `<svg class="icon" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+        playBtn.innerHTML = playSvg;
+
+        const trackWrap = document.createElement("div");
+        trackWrap.className = "audio-track-wrap";
+        const range = document.createElement("input");
+        range.type = "range";
+        range.className = "audio-range";
+        range.min = "0";
+        range.max = "100";
+        range.value = "0";
+
+        const times = document.createElement("div");
+        times.className = "audio-times";
+        const curSpan = document.createElement("span");
+        curSpan.textContent = "0:00";
+        const durSpan = document.createElement("span");
+        durSpan.textContent = "--:--";
+        times.append(curSpan, durSpan);
+        trackWrap.append(range, times);
+
+        const speedBtn = document.createElement("button");
+        speedBtn.type = "button";
+        speedBtn.className = "audio-speed-btn";
+        speedBtn.textContent = "1x";
+        const speeds = [1, 1.25, 1.5, 2];
+        let speedIdx = 0;
+
+        speedBtn.addEventListener("click", () => {
+          speedIdx = (speedIdx + 1) % speeds.length;
+          audio.playbackRate = speeds[speedIdx];
+          speedBtn.textContent = `${speeds[speedIdx]}x`;
+        });
+
+        playBtn.addEventListener("click", () => {
+          if (audio.paused) {
+            if (!canUseSpeechOrMic("Speech playback")) return;
+            if (activeAudioEl && activeAudioEl !== audio) activeAudioEl.pause();
+            activeAudioEl = audio;
+            audio.play().catch(() => {});
+          } else {
+            audio.pause();
+          }
+        });
+
+        audio.addEventListener("play", () => {
+          playBtn.innerHTML = pauseSvg;
+          playBtn.setAttribute("aria-label", "Pause audio");
+        });
+        audio.addEventListener("pause", () => {
+          playBtn.innerHTML = playSvg;
+          playBtn.setAttribute("aria-label", "Play audio");
+        });
+        audio.addEventListener("ended", () => {
+          playBtn.innerHTML = playSvg;
+          range.value = "0";
+          curSpan.textContent = "0:00";
+        });
+        audio.addEventListener("loadedmetadata", () => {
+          if (Number.isFinite(audio.duration)) durSpan.textContent = formatClock(audio.duration);
+        });
+        audio.addEventListener("timeupdate", () => {
+          curSpan.textContent = formatClock(audio.currentTime);
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            range.value = String(Math.round((audio.currentTime / audio.duration) * 100));
+          }
+        });
+        range.addEventListener("input", () => {
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            audio.currentTime = (Number(range.value) / 100) * audio.duration;
+          }
+        });
+
+        if (autoPlay && canUseSpeechOrMic("Speech playback", { silent: true })) {
+          if (activeAudioEl && activeAudioEl !== audio) activeAudioEl.pause();
+          activeAudioEl = audio;
+          audio.play().catch(() => {});
+        } else if (autoPlay && headsetOnlyToggle.checked && !headsetStatus.connected) {
+          showToast("Auto-play muted: connect headphones/Bluetooth or disable Headphone Only in Settings");
+        }
+
+        wrap.append(playBtn, trackWrap, speedBtn);
+        return wrap;
+      }
+
+      function createMessageNode(msg, { allowAutoPlay = false } = {}) {
         const sender = msg.sender || {};
-        const isSelf = sender.device_id === deviceId;
+        const isSelf = myUser && sender.user_uid === myUser.user_uid;
 
         const row = document.createElement("div");
         row.className = `msg-row ${isSelf ? "self" : "other"}`;
 
+        const avatar = document.createElement("div");
+        avatar.className = "msg-avatar";
+        avatar.style.background = sender.color || "#38bdf8";
+        avatar.textContent = (sender.handle || "@u").replace(/^@/, "").slice(0, 1).toUpperCase();
+
+        const content = document.createElement("div");
+        content.className = "msg-content";
+
         const meta = document.createElement("div");
         meta.className = "msg-meta";
-
-        const badge = document.createElement("span");
-        badge.className = "sender-badge";
-        const dot = document.createElement("span");
-        dot.className = "sender-dot";
-        dot.style.background = sender.color || "#38bdf8";
-        const nameText = document.createTextNode(
-          `${sender.handle || "@user"} ${sender.short_tag || ""}${isSelf ? " (You)" : ""}`
-        );
-        badge.append(dot, nameText);
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "sender-name";
+        nameSpan.textContent = `${sender.handle || "@user"}${isSelf ? " (You)" : ""}`;
 
         const devSpan = document.createElement("span");
         devSpan.textContent = sender.device_label || "";
@@ -1050,16 +2323,16 @@
         tagEl.className = "tag";
         tagEl.textContent = msg.kind === "tts" ? "Piper TTS" : msg.kind === "stt" ? "Whisper STT" : "Text";
 
-        meta.append(badge);
+        meta.append(nameSpan);
         if (devSpan.textContent) meta.append(devSpan);
         meta.append(tagEl);
 
         if (msg.recipient) {
           const dmTag = document.createElement("span");
           dmTag.className = "tag tag-dm";
-          dmTag.textContent = msg.recipient.device_id === deviceId
+          dmTag.textContent = myUser && msg.recipient.user_uid === myUser.user_uid
             ? "DM to You"
-            : `DM → ${msg.recipient.handle} ${msg.recipient.short_tag}`;
+            : `DM → ${msg.recipient.handle}`;
           meta.append(dmTag);
         }
 
@@ -1076,193 +2349,473 @@
           bubble.appendChild(textDiv);
         }
 
-        if (msg.audio_url) {
-          const wrap = document.createElement("div");
-          wrap.className = "audio-wrap";
-          const audio = document.createElement("audio");
-          audio.controls = true;
-          audio.preload = "auto";
-          audio.src = msg.audio_url;
-
+        const tokenizedAudio = withToken(msg.audio_url);
+        if (tokenizedAudio) {
           const shouldAutoPlay =
-            !isHistory &&
+            allowAutoPlay &&
             msg.kind === "tts" &&
             autoPlayToggle.checked &&
             !(isSelf && localSpeakerToggle.checked);
-          if (shouldAutoPlay) {
-            audio.autoplay = true;
-            audio.play().catch(() => {});
-          }
-
-          wrap.appendChild(audio);
-          bubble.appendChild(wrap);
+          bubble.appendChild(buildAudioPlayer(tokenizedAudio, shouldAutoPlay));
         }
 
-        if (msg.stats || msg.audio_url || msg.text) {
-          const actions = document.createElement("div");
-          actions.className = "bubble-actions";
+        if (msg.stats || tokenizedAudio || msg.text) {
+          const footer = document.createElement("div");
+          footer.className = "bubble-footer";
 
           if (msg.stats) {
             const statSpan = document.createElement("span");
             statSpan.className = "stat-text";
             statSpan.textContent = msg.stats;
-            actions.appendChild(statSpan);
+            footer.appendChild(statSpan);
           }
 
-          if (msg.audio_url) {
+          if (tokenizedAudio) {
             const dl = document.createElement("a");
-            dl.href = msg.audio_url;
+            dl.href = tokenizedAudio;
             dl.download = `voice-${msg.id || Date.now()}.wav`;
-            dl.className = "btn btn-sm";
-            dl.textContent = "Download WAV";
-            actions.appendChild(dl);
+            dl.className = "msg-action-btn";
+            dl.textContent = "WAV";
+            footer.appendChild(dl);
           }
 
           if (msg.text) {
             const copyBtn = document.createElement("button");
             copyBtn.type = "button";
-            copyBtn.className = "btn btn-sm";
+            copyBtn.className = "msg-action-btn";
             copyBtn.textContent = "Copy";
             copyBtn.addEventListener("click", async () => {
               try {
                 await navigator.clipboard.writeText(msg.text);
-                copyBtn.textContent = "Copied";
-                setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200);
+                showToast("Copied to clipboard");
               } catch {}
             });
-            actions.appendChild(copyBtn);
+            footer.appendChild(copyBtn);
 
             if (msg.kind !== "tts") {
+              const listenBtn = document.createElement("button");
+              listenBtn.type = "button";
+              listenBtn.className = "msg-action-btn";
+              listenBtn.textContent = "Listen";
+              listenBtn.addEventListener("click", () => enqueueListenText(msg.text));
+              footer.appendChild(listenBtn);
+
               const speakBtn = document.createElement("button");
               speakBtn.type = "button";
-              speakBtn.className = "btn btn-sm";
+              speakBtn.className = "msg-action-btn";
               speakBtn.textContent = "Speak Back";
               speakBtn.addEventListener("click", () => sendTts(msg.text));
-              actions.appendChild(speakBtn);
+              footer.appendChild(speakBtn);
             }
           }
 
-          bubble.appendChild(actions);
+          bubble.appendChild(footer);
         }
 
-        row.append(meta, bubble);
-        chatMessages.appendChild(row);
+        content.append(meta, bubble);
+        row.append(avatar, content);
+        return row;
+      }
+
+      function renderActiveConversation() {
+        const key = channelKeyFor(selectedRecipientUid);
+        const clearedMax = clearedBeforeIds.get(key) || 0;
+        const visible = allMessages.filter((m) => msgChannelKey(m) === key && (m.id || 0) > clearedMax);
+
+        chatMessages.querySelectorAll(".msg-row").forEach((el) => el.remove());
+        emptyState.style.display = visible.length ? "none" : "";
+        for (const msg of visible) {
+          chatMessages.appendChild(createMessageNode(msg, { allowAutoPlay: false }));
+        }
         scrollToBottom();
       }
 
+      function ingestMessage(msg, { isHistory = false } = {}) {
+        if (msg.id && seenMsgIds.has(msg.id)) return;
+        if (msg.id) seenMsgIds.add(msg.id);
+        allMessages.push(msg);
+
+        const msgKey = msgChannelKey(msg);
+        const activeKey = channelKeyFor(selectedRecipientUid);
+
+        if (msgKey === activeKey) {
+          emptyState.style.display = "none";
+          chatMessages.appendChild(createMessageNode(msg, { allowAutoPlay: !isHistory }));
+          scrollToBottom();
+        } else if (!isHistory) {
+          unreadCounts.set(msgKey, (unreadCounts.get(msgKey) || 0) + 1);
+          renderUsers(activeSessions);
+        }
+
+        const fromOther = myUser && msg.sender && msg.sender.user_uid !== myUser.user_uid;
+        if (!isHistory && fromOther && autoReadIncomingToggle.checked && msg.kind !== "tts" && msg.text) {
+          enqueueListenText(`${msg.sender.handle.replace(/^@/, "")} says: ${msg.text}`, { silentGuard: true });
+        }
+      }
+
+      async function playPreviewAudioUrl(audioUrl) {
+        if (!canUseSpeechOrMic("Speech playback")) return;
+        await new Promise((resolve) => {
+          const audio = new Audio(audioUrl);
+          if (activeAudioEl && activeAudioEl !== audio) activeAudioEl.pause();
+          activeAudioEl = audio;
+          audio.addEventListener("ended", resolve, { once: true });
+          audio.addEventListener("error", resolve, { once: true });
+          audio.play().catch(resolve);
+        });
+      }
+
+      async function drainSpeechQueue() {
+        if (speakingQueueActive) return;
+        speakingQueueActive = true;
+        try {
+          while (speechQueue.length > 0) {
+            const item = speechQueue.shift();
+            if (!canUseSpeechOrMic("Speech playback", { silent: item.silentGuard })) {
+              speechQueue.length = 0;
+              break;
+            }
+            if (item.audioUrl) {
+              await playPreviewAudioUrl(item.audioUrl);
+              continue;
+            }
+            try {
+              const res = await apiFetch("/api/tts", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  text: item.text,
+                  play_on: "sender",
+                  play_local: false,
+                  preview: true,
+                }),
+              });
+              const data = await res.json();
+              if (res.ok && data.ok && data.audio_url) {
+                await playPreviewAudioUrl(withToken(data.audio_url));
+              }
+            } catch {}
+          }
+        } finally {
+          speakingQueueActive = false;
+        }
+      }
+
+      function enqueueListenText(text, { silentGuard = false } = {}) {
+        const clean = (text || "").trim();
+        if (!clean) return;
+        if (!canUseSpeechOrMic("Speech playback", { silent: silentGuard })) return;
+        speechQueue.push({ text: clean, silentGuard });
+        drainSpeechQueue();
+      }
+
       function addErrorBubble(message) {
-        hideEmptyState();
+        emptyState.style.display = "none";
         const row = document.createElement("div");
         row.className = "msg-row other";
+        const content = document.createElement("div");
+        content.className = "msg-content";
         const meta = document.createElement("div");
         meta.className = "msg-meta";
         const tag = document.createElement("span");
         tag.className = "tag";
-        tag.textContent = "Error";
+        tag.textContent = "Notice";
         meta.append(tag);
         const bubble = document.createElement("div");
         bubble.className = "bubble error";
         bubble.textContent = message;
-        row.append(meta, bubble);
+        content.append(meta, bubble);
+        row.append(content);
         chatMessages.appendChild(row);
         scrollToBottom();
       }
 
-      async function registerPresence() {
-        const res = await fetch("/api/presence", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            device_id: deviceId,
-            handle: myProfile.handle,
-            device_label: myProfile.device_label,
-          }),
-        });
+      async function sendPresence() {
+        const res = await apiFetch("/api/presence", { method: "POST" });
         const data = await res.json();
-        if (data.ok && data.user) {
-          myProfile = data.user;
-          sessionStorage.setItem("vc_handle", myProfile.handle);
-          sessionStorage.setItem("vc_device_label", myProfile.device_label);
-          updateIdentityUI();
-          renderUsers(data.users || []);
-        }
+        if (data.ok && data.users) renderUsers(data.users);
       }
 
       function connectEventStream() {
-        if (eventSource) {
-          eventSource.close();
-          eventSource = null;
-        }
-        eventSource = new EventSource(`/api/events?device_id=${encodeURIComponent(deviceId)}`);
+        if (eventSource) { eventSource.close(); eventSource = null; }
+        eventSource = new EventSource(withToken("/api/events"));
         eventSource.addEventListener("room", (event) => {
           const snap = JSON.parse(event.data);
           renderUsers(snap.users || []);
           const isHistory = !initialSyncDone;
           for (const msg of snap.messages || []) {
-            renderMessage(msg, { isHistory });
+            ingestMessage(msg, { isHistory });
           }
           initialSyncDone = true;
         });
       }
 
-      function openProfileModal(canCancel = true) {
-        handleInput.value = (myProfile.handle || "").replace(/^@/, "");
-        deviceLabelInput.value = myProfile.device_label || "";
-        cancelProfileBtn.style.display = canCancel ? "" : "none";
-        profileModal.classList.add("open");
-        handleInput.focus();
-      }
-
-      profileForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        myProfile.handle = handleInput.value.trim();
-        myProfile.device_label = deviceLabelInput.value.trim();
-        profileModal.classList.remove("open");
-        await registerPresence();
-        if (!eventSource) connectEventStream();
-      });
-
-      cancelProfileBtn.addEventListener("click", () => {
-        profileModal.classList.remove("open");
-      });
-
-      myIdentityBtn.addEventListener("click", () => openProfileModal(true));
-
       async function refreshStatus() {
         try {
-          const res = await fetch("/api/status");
+          const res = await apiFetch("/api/status");
           const data = await res.json();
           if (data.url) wsUrlInput.value = data.url;
           if (data.connected) {
             statusPill.className = "status-pill connected";
-            statusText.textContent = `Connected (${data.url})`;
+            statusText.textContent = `Receiver Ready (${data.url.replace(/^wss?:\/\//, "")})`;
           } else {
             statusPill.className = "status-pill error";
-            statusText.textContent = data.error ? `Disconnected: ${data.error}` : `Disconnected (${data.url})`;
+            statusText.textContent = data.error ? `Disconnected` : `Offline`;
           }
         } catch {
           statusPill.className = "status-pill error";
-          statusText.textContent = "UI server unreachable";
+          statusText.textContent = "Status unavailable";
         }
       }
+
+      async function enterApp(userProfile) {
+        myUser = userProfile;
+        allMessages = [];
+        seenMsgIds.clear();
+        unreadCounts.clear();
+        clearedBeforeIds.clear();
+        initialSyncDone = false;
+
+        authScreen.classList.add("hidden");
+        appShell.classList.remove("hidden");
+        updateIdentityUI();
+        updateHeaderForChannel();
+
+        await sendPresence();
+        await refreshAudioDevices();
+        connectEventStream();
+        await refreshStatus();
+
+        if (presenceTimer) clearInterval(presenceTimer);
+        if (statusTimer) clearInterval(statusTimer);
+        if (audioTimer) clearInterval(audioTimer);
+        presenceTimer = setInterval(() => sendPresence().catch(() => {}), 10000);
+        statusTimer = setInterval(() => refreshStatus().catch(() => {}), 8000);
+        audioTimer = setInterval(() => refreshAudioDevices().catch(() => {}), 10000);
+      }
+
+      async function loadAdminOverview() {
+        const res = await apiFetch("/api/admin/overview");
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || "Failed to load admin overview");
+
+        adminInvitesList.innerHTML = "";
+        if (!data.invites.length) {
+          adminInvitesList.innerHTML = `<div class="stat-text">No invite codes created yet.</div>`;
+        } else {
+          for (const inv of data.invites) {
+            const row = document.createElement("div");
+            row.className = "admin-row";
+            const status = inv.revoked
+              ? "Revoked"
+              : inv.expired
+              ? "Expired"
+              : inv.used_count >= inv.max_uses
+              ? "Used up"
+              : "Active";
+
+            const left = document.createElement("div");
+            left.innerHTML = `<strong>${inv.code}</strong> <span class="stat-text">(${inv.used_count}/${inv.max_uses} uses • ${status})</span>`;
+
+            const right = document.createElement("div");
+            right.className = "toolbar-group";
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "btn btn-sm";
+            copyBtn.textContent = "Copy";
+            copyBtn.addEventListener("click", async () => {
+              await navigator.clipboard.writeText(inv.code);
+              showToast(`Copied invite ${inv.code}`);
+            });
+            right.appendChild(copyBtn);
+
+            if (status === "Active") {
+              const revBtn = document.createElement("button");
+              revBtn.type = "button";
+              revBtn.className = "btn btn-danger btn-sm";
+              revBtn.textContent = "Revoke";
+              revBtn.addEventListener("click", async () => {
+                await apiFetch("/api/admin/invites/revoke", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ code: inv.code }),
+                });
+                showToast(`Revoked ${inv.code}`);
+                await loadAdminOverview();
+              });
+              right.appendChild(revBtn);
+            }
+            row.append(left, right);
+            adminInvitesList.appendChild(row);
+          }
+        }
+
+        adminUsersList.innerHTML = "";
+        for (const u of data.users) {
+          const row = document.createElement("div");
+          row.className = "admin-row";
+          const left = document.createElement("div");
+          left.innerHTML = `<strong>${u.handle}</strong> <span class="stat-text">${u.display_name} • ${u.role} • ${u.is_active ? "Active" : "Disabled"}</span>`;
+
+          const right = document.createElement("div");
+          right.className = "toolbar-group";
+
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "btn btn-sm";
+          resetBtn.textContent = "Reset PW";
+          resetBtn.addEventListener("click", () => {
+            adminResetTargetHandle = u.handle;
+            adminResetHandleLabel.textContent = u.handle;
+            adminResetPwInput.value = "";
+            adminResetError.classList.add("hidden");
+            adminResetModal.classList.add("open");
+            adminResetPwInput.focus();
+          });
+          right.appendChild(resetBtn);
+
+          if (myUser && u.user_uid !== myUser.user_uid) {
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = u.is_active ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm";
+            toggleBtn.textContent = u.is_active ? "Deactivate" : "Reactivate";
+            toggleBtn.addEventListener("click", async () => {
+              await apiFetch("/api/admin/users/status", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_uid: u.user_uid, is_active: !u.is_active }),
+              });
+              showToast(`Updated ${u.handle}`);
+              await loadAdminOverview();
+            });
+            right.appendChild(toggleBtn);
+          }
+          row.append(left, right);
+          adminUsersList.appendChild(row);
+        }
+      }
+
+      openAdminBtn.addEventListener("click", async () => {
+        newInviteBanner.classList.add("hidden");
+        adminModal.classList.add("open");
+        await loadAdminOverview();
+      });
+
+      closeAdminBtn.addEventListener("click", () => adminModal.classList.remove("open"));
+
+      openChangePwBtn.addEventListener("click", () => {
+        curPwInput.value = "";
+        newPwInput.value = "";
+        confirmPwInput.value = "";
+        changePwError.classList.add("hidden");
+        changePwModal.classList.add("open");
+        curPwInput.focus();
+      });
+      closeChangePwBtn.addEventListener("click", () => changePwModal.classList.remove("open"));
+      cancelChangePwBtn.addEventListener("click", () => changePwModal.classList.remove("open"));
+
+      changePwForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        changePwError.classList.add("hidden");
+        if (newPwInput.value !== confirmPwInput.value) {
+          changePwError.textContent = "New passwords do not match.";
+          changePwError.classList.remove("hidden");
+          return;
+        }
+        saveChangePwBtn.disabled = true;
+        try {
+          const res = await apiFetch("/api/auth/change-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              current_password: curPwInput.value,
+              new_password: newPwInput.value,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "Failed to update password");
+          changePwModal.classList.remove("open");
+          showToast("Password updated");
+        } catch (err) {
+          changePwError.textContent = err.message || String(err);
+          changePwError.classList.remove("hidden");
+        } finally {
+          saveChangePwBtn.disabled = false;
+        }
+      });
+
+      closeAdminResetBtn.addEventListener("click", () => adminResetModal.classList.remove("open"));
+      cancelAdminResetBtn.addEventListener("click", () => adminResetModal.classList.remove("open"));
+
+      adminResetForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        adminResetError.classList.add("hidden");
+        saveAdminResetBtn.disabled = true;
+        try {
+          const res = await apiFetch("/api/admin/users/reset-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              handle: adminResetTargetHandle,
+              new_password: adminResetPwInput.value,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || "Failed to reset password");
+          adminResetModal.classList.remove("open");
+          showToast(`Password reset for ${data.handle}`);
+          if (myUser && data.handle === myUser.handle) {
+            handleUnauthorized();
+          } else {
+            await loadAdminOverview();
+          }
+        } catch (err) {
+          adminResetError.textContent = err.message || String(err);
+          adminResetError.classList.remove("hidden");
+        } finally {
+          saveAdminResetBtn.disabled = false;
+        }
+      });
+
+      createInviteBtn.addEventListener("click", async () => {
+        const res = await apiFetch("/api/admin/invites", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ max_uses: Number(inviteUsesSelect.value), expires_hours: 24 }),
+        });
+        const data = await res.json();
+        if (data.ok && data.invite) {
+          newInviteBanner.textContent = `Invite created: ${data.invite.code}`;
+          newInviteBanner.classList.remove("hidden");
+          try { await navigator.clipboard.writeText(data.invite.code); } catch {}
+          showToast(`Invite ${data.invite.code} created`);
+          await loadAdminOverview();
+        }
+      });
+
+      logoutBtn.addEventListener("click", async () => {
+        try {
+          await fetch("/api/auth/logout", { method: "POST", headers: authHeaders() });
+        } catch {}
+        authToken = "";
+        myUser = null;
+        sessionStorage.removeItem("vc_auth_token");
+        showAuthScreen();
+      });
 
       async function sendChatText(text) {
         const clean = text.trim();
         if (!clean || busy) return;
-        setBusy(true);
+        setBusy(true, "Sending message...");
         try {
-          const res = await fetch("/api/chat", {
+          const res = await apiFetch("/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              text: clean,
-              device_id: deviceId,
-              recipient_id: selectedRecipientId,
-            }),
+            body: JSON.stringify({ text: clean, recipient_uid: selectedRecipientUid }),
           });
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || "Failed to send message");
-          if (data.message) renderMessage(data.message);
+          if (data.message) ingestMessage(data.message);
         } catch (err) {
           addErrorBubble(err.message || String(err));
         } finally {
@@ -1274,22 +2827,22 @@
       async function sendTts(text) {
         const clean = text.trim();
         if (!clean || busy) return;
-        setBusy(true);
+        setBusy(true, "Synthesizing speech with Piper TTS...");
         try {
-          const res = await fetch("/api/tts", {
+          const res = await apiFetch("/api/tts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               text: clean,
               play_on: playOnSelect.value,
               play_local: localSpeakerToggle.checked,
-              device_id: deviceId,
-              recipient_id: selectedRecipientId,
+              require_headset: headsetOnlyToggle.checked,
+              recipient_uid: selectedRecipientUid,
             }),
           });
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || "TTS request failed");
-          if (data.message) renderMessage(data.message);
+          if (data.message) ingestMessage(data.message);
           refreshStatus();
         } catch (err) {
           addErrorBubble(err.message || String(err));
@@ -1302,21 +2855,18 @@
 
       async function sendWavBytesForStt(wavArrayBuffer) {
         if (busy) return;
-        setBusy(true);
+        setBusy(true, "Transcribing audio with faster-whisper STT...");
         try {
-          const headers = {
-            "Content-Type": "audio/wav",
-            "X-Device-Id": deviceId,
-          };
-          if (selectedRecipientId) headers["X-Recipient-Id"] = selectedRecipientId;
-          const res = await fetch("/api/stt", {
+          const headers = { "Content-Type": "audio/wav" };
+          if (selectedRecipientUid) headers["X-Recipient-Uid"] = selectedRecipientUid;
+          const res = await apiFetch("/api/stt", {
             method: "POST",
             headers,
             body: wavArrayBuffer,
           });
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || "STT request failed");
-          if (data.message) renderMessage(data.message);
+          if (data.message) ingestMessage(data.message);
           refreshStatus();
         } catch (err) {
           addErrorBubble(err.message || String(err));
@@ -1381,8 +2931,9 @@
         return buffer;
       }
 
-      async function startBrowserRecording() {
+      async function startBrowserRecording({ autoStopOnSilence = false } = {}) {
         if (busy || recorderState) return;
+        if (!canUseSpeechOrMic("Microphone")) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           addErrorBubble("Browser microphone access is unavailable here. Try 'Device Mic (4s)' or 'Upload .wav'.");
           return;
@@ -1392,28 +2943,68 @@
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           const audioCtx = new AudioCtx();
           const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
           const processor = audioCtx.createScriptProcessor(4096, 1, 1);
           const chunks = [];
+          let heardSpeech = false;
+          let lastSpeechAt = Date.now();
+          const startedAt = Date.now();
 
           processor.onaudioprocess = (event) => {
-            chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+            const buf = new Float32Array(event.inputBuffer.getChannelData(0));
+            chunks.push(buf);
+            if (autoStopOnSilence) {
+              let sumSq = 0;
+              for (let i = 0; i < buf.length; i++) sumSq += buf[i] * buf[i];
+              const rms = Math.sqrt(sumSq / buf.length);
+              if (rms > 0.018) {
+                heardSpeech = true;
+                lastSpeechAt = Date.now();
+              } else if (heardSpeech && Date.now() - lastSpeechAt > 1400 && Date.now() - startedAt > 900) {
+                stopBrowserRecording(true);
+              } else if (Date.now() - startedAt > 30000) {
+                stopBrowserRecording(true);
+              }
+            }
           };
-
+          source.connect(analyser);
           source.connect(processor);
           processor.connect(audioCtx.destination);
 
-          const startedAt = Date.now();
+          const meterCtx = micMeterCanvas.getContext("2d");
+          const freqData = new Uint8Array(analyser.frequencyBinCount);
+          let rafId = 0;
+          const drawMeter = () => {
+            if (!recorderState) return;
+            analyser.getByteFrequencyData(freqData);
+            meterCtx.clearRect(0, 0, micMeterCanvas.width, micMeterCanvas.height);
+            const bars = 16;
+            const step = Math.max(1, Math.floor(freqData.length / bars));
+            for (let i = 0; i < bars; i++) {
+              const val = freqData[i * step] / 255;
+              const h = Math.max(3, Math.round(val * (micMeterCanvas.height - 4)));
+              meterCtx.fillStyle = "#38bdf8";
+              meterCtx.fillRect(i * 7 + 4, (micMeterCanvas.height - h) / 2, 4, h);
+            }
+            rafId = requestAnimationFrame(drawMeter);
+          };
+
           const timerId = setInterval(() => {
             const sec = Math.floor((Date.now() - startedAt) / 1000);
             const mm = String(Math.floor(sec / 60)).padStart(2, "0");
             const ss = String(sec % 60).padStart(2, "0");
-            recordingStatus.textContent = `Recording microphone... ${mm}:${ss}`;
+            recordingStatus.textContent = autoStopOnSilence
+              ? (heardSpeech ? `Listening (auto-send on pause)... ${mm}:${ss}` : `Speak now... ${mm}:${ss}`)
+              : `Recording... ${mm}:${ss}`;
           }, 250);
 
-          recorderState = { stream, audioCtx, source, processor, chunks, timerId };
+          recorderState = { stream, audioCtx, source, processor, chunks, timerId, rafId };
           recordingBanner.classList.add("active");
-          recordingStatus.textContent = "Recording microphone... 00:00";
+          recordingStatus.textContent = autoStopOnSilence ? "Speak now... 00:00" : "Recording... 00:00";
           setBusy(false);
+          drawMeter();
+          refreshAudioDevices().catch(() => {});
         } catch (err) {
           addErrorBubble(`Could not access microphone: ${err.message || err}`);
         }
@@ -1421,40 +3012,38 @@
 
       async function stopBrowserRecording(sendAudio) {
         if (!recorderState) return;
-        const { stream, audioCtx, source, processor, chunks, timerId } = recorderState;
+        const { stream, audioCtx, source, processor, chunks, timerId, rafId } = recorderState;
         recorderState = null;
-
         clearInterval(timerId);
+        if (rafId) cancelAnimationFrame(rafId);
         recordingBanner.classList.remove("active");
         try { processor.disconnect(); } catch {}
         try { source.disconnect(); } catch {}
         const sampleRate = audioCtx.sampleRate;
         try { await audioCtx.close(); } catch {}
         for (const track of stream.getTracks()) track.stop();
-
         setBusy(false);
         if (!sendAudio || chunks.length === 0) return;
-
-        const wavBuffer = encodeWav16k(chunks, sampleRate);
-        await sendWavBytesForStt(wavBuffer);
+        await sendWavBytesForStt(encodeWav16k(chunks, sampleRate));
       }
 
       async function recordWithDeviceMic(seconds = 4) {
         if (busy || recorderState) return;
-        setBusy(true);
+        if (!canUseSpeechOrMic("Microphone")) return;
+        setBusy(true, `Recording ${seconds}s from device microphone & transcribing...`);
         try {
-          const res = await fetch("/api/rec", {
+          const res = await apiFetch("/api/rec", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               seconds,
-              device_id: deviceId,
-              recipient_id: selectedRecipientId,
+              require_headset: headsetOnlyToggle.checked,
+              recipient_uid: selectedRecipientUid,
             }),
           });
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || "Device microphone recording failed");
-          if (data.message) renderMessage(data.message);
+          if (data.message) ingestMessage(data.message);
           refreshStatus();
         } catch (err) {
           addErrorBubble(err.message || String(err));
@@ -1496,18 +3085,19 @@
         chip.addEventListener("click", () => sendTts(chip.dataset.text || ""));
       });
 
-      toggleSettingsBtn.addEventListener("click", () => settingsBar.classList.toggle("open"));
+      toggleSettingsBtn.addEventListener("click", () => settingsDrawer.classList.toggle("open"));
 
       applyUrlBtn.addEventListener("click", async () => {
         const nextUrl = wsUrlInput.value.trim();
         if (!nextUrl) return;
         applyUrlBtn.disabled = true;
         try {
-          await fetch("/api/config", {
+          await apiFetch("/api/config", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ url: nextUrl }),
           });
+          showToast(`Receiver set to ${nextUrl}`);
           await refreshStatus();
         } finally {
           applyUrlBtn.disabled = false;
@@ -1515,11 +3105,37 @@
       });
 
       clearChatBtn.addEventListener("click", () => {
-        chatMessages.querySelectorAll(".msg-row").forEach((el) => el.remove());
-        if (emptyState) emptyState.style.display = "";
+        const key = channelKeyFor(selectedRecipientUid);
+        const maxId = allMessages.reduce((acc, m) => Math.max(acc, m.id || 0), 0);
+        clearedBeforeIds.set(key, maxId);
+        renderActiveConversation();
       });
 
-      recordBtn.addEventListener("click", startBrowserRecording);
+      recordBtn.addEventListener("click", () => startBrowserRecording({ autoStopOnSilence: false }));
+      handsFreeSpeakBtn.addEventListener("click", () => startBrowserRecording({ autoStopOnSilence: true }));
+      readUnreadBtn.addEventListener("click", () => {
+        if (!canUseSpeechOrMic("Speech playback")) return;
+        const key = channelKeyFor(selectedRecipientUid);
+        const clearedMax = clearedBeforeIds.get(key) || 0;
+        const visible = allMessages.filter((m) => msgChannelKey(m) === key && (m.id || 0) > clearedMax);
+        const recent = visible.slice(-3).filter((m) => m.text || m.audio_url);
+        if (!recent.length) {
+          showToast("No messages to read in this channel");
+          return;
+        }
+        for (const m of recent) {
+          if (m.audio_url) {
+            speechQueue.push({ audioUrl: withToken(m.audio_url), silentGuard: false });
+          } else if (m.text) {
+            const who = (m.sender && m.sender.handle) ? m.sender.handle.replace(/^@/, "") : "User";
+            speechQueue.push({ text: `${who} says: ${m.text}`, silentGuard: false });
+          }
+        }
+        drainSpeechQueue();
+      });
+      document.querySelectorAll(".quick-reply-chip[data-voice-reply]").forEach((btn) => {
+        btn.addEventListener("click", () => sendTts(btn.dataset.voiceReply || ""));
+      });
       stopRecordBtn.addEventListener("click", () => stopBrowserRecording(true));
       cancelRecordBtn.addEventListener("click", () => stopBrowserRecording(false));
       deviceRecBtn.addEventListener("click", () => recordWithDeviceMic(4));
@@ -1529,21 +3145,21 @@
         const file = wavFileInput.files && wavFileInput.files[0];
         wavFileInput.value = "";
         if (!file) return;
-        const buf = await file.arrayBuffer();
-        await sendWavBytesForStt(buf);
+        await sendWavBytesForStt(await file.arrayBuffer());
       });
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           if (recorderState) stopBrowserRecording(false);
-          if (profileModal.classList.contains("open") && cancelProfileBtn.style.display !== "none") {
-            profileModal.classList.remove("open");
-          }
+          if (changePwModal.classList.contains("open")) changePwModal.classList.remove("open");
+          if (adminResetModal.classList.contains("open")) adminResetModal.classList.remove("open");
+          if (adminModal.classList.contains("open")) adminModal.classList.remove("open");
         }
       });
 
       let dragCounter = 0;
       window.addEventListener("dragenter", (e) => {
+        if (!myUser) return;
         e.preventDefault();
         dragCounter += 1;
         dropOverlay.classList.add("active");
@@ -1554,37 +3170,44 @@
       });
       window.addEventListener("dragover", (e) => e.preventDefault());
       window.addEventListener("drop", async (e) => {
+        if (!myUser) return;
         e.preventDefault();
         dragCounter = 0;
         dropOverlay.classList.remove("active");
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
-        const buf = await file.arrayBuffer();
-        await sendWavBytesForStt(buf);
+        await sendWavBytesForStt(await file.arrayBuffer());
       });
 
       window.addEventListener("beforeunload", () => {
+        if (!authToken) return;
         try {
           navigator.sendBeacon(
-            "/api/presence/leave",
-            new Blob([JSON.stringify({ device_id: deviceId })], { type: "application/json" })
+            withToken("/api/presence/leave"),
+            new Blob([JSON.stringify({ token: authToken })], { type: "application/json" })
           );
         } catch {}
       });
 
-      async function init() {
-        await registerPresence();
-        connectEventStream();
-        await refreshStatus();
-        if (!sessionStorage.getItem("vc_handle") && !queryUser) {
-          openProfileModal(true);
+      async function boot() {
+        if (authToken) {
+          try {
+            const res = await fetch("/api/auth/me", { headers: authHeaders() });
+            const data = await res.json();
+            if (res.ok && data.ok && data.user) {
+              await enterApp(data.user);
+              return;
+            }
+          } catch {}
+          authToken = "";
+          sessionStorage.removeItem("vc_auth_token");
         }
-        setInterval(registerPresence, 10000);
-        setInterval(refreshStatus, 8000);
+        showAuthScreen();
       }
 
-      init();
+      boot();
     })();
   </script>
 </body>
 </html>
+
